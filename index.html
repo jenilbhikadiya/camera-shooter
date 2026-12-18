@@ -12,26 +12,33 @@
   <link rel="stylesheet" href="./src/style.css">
   <!-- Lets the page run straight from GitHub Pages with no build step.
        `npm run build` (used for the mobile app) bundles three from node_modules instead. -->
-  <script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js" } }</script>
+  <script type="importmap">{ "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+    "@mediapipe/tasks-vision": "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.3.0/vision_bundle.mjs",
+    "peerjs": "https://cdn.jsdelivr.net/npm/peerjs@1.5.5/+esm"
+  } }</script>
 </head>
 <body>
   <video id="cam" playsinline muted autoplay></video>
+  <canvas id="ov"></canvas>
   <canvas id="gl"></canvas>
   <div id="flash"></div>
   <div id="arrows"></div>
 
   <div id="hud" hidden>
     <div class="top">
-      <div class="stat"><span>Score</span><b id="score">0</b></div>
-      <div class="stat"><span>Wave</span><b id="wave">1</b></div>
-      <div class="stat hp"><span>Health</span><div class="bar"><i id="hp"></i></div></div>
+      <div class="stat solo"><span>Score</span><b id="score">0</b></div>
+      <div class="stat solo"><span>Wave</span><b id="wave">1</b></div>
+      <div id="plist" class="tag"></div>
+      <div class="stat hp"><span id="hpLabel">Health</span><div class="bar"><i id="hp"></i></div></div>
     </div>
     <div id="combo"></div>
     <div id="cross"><i></i><i></i><i></i><i></i></div>
     <div id="toast"></div>
     <div class="bottom">
       <div class="ammo"><b id="ammo">12</b><span>/ 12</span></div>
-      <button id="recal" class="small" aria-label="Recenter aim">Recenter</button>
+      <button id="recal" class="small solo" aria-label="Recenter aim">Recenter</button>
+      <button id="leaveGame" class="small tag" aria-label="Leave room">Leave</button>
       <button id="fire" aria-label="Fire">Fire</button>
     </div>
   </div>
@@ -39,15 +46,56 @@
   <section id="menu" class="panel">
     <div class="card">
       <h1>Camera shooter</h1>
-      <p class="lead">Drones are coming into your room. Turn around, aim the crosshair, tap to shoot.</p>
+      <p class="lead">Laser tag through your phone camera. Everyone opens this page, joins one room, and shoots each other for real.</p>
       <ul class="how">
-        <li><b>Aim</b> move your phone, or drag the screen</li>
+        <li><b>Aim</b> point your phone at a player</li>
         <li><b>Shoot</b> tap anywhere or press Fire</li>
-        <li><b>Survive</b> red arrows show drones behind you</li>
+        <li><b>Win</b> headshots hit harder, last one standing wins</li>
       </ul>
-      <button id="start" class="big">Start</button>
+      <button id="tagBtn" class="big">Laser tag with friends</button>
+      <button id="start" class="alt">Solo practice vs drones</button>
       <p id="note" class="note"></p>
       <p class="best">Best score <b id="best">0</b></p>
+    </div>
+  </section>
+
+  <section id="tagSetup" class="panel" hidden>
+    <div class="card">
+      <h1>Laser tag</h1>
+      <label class="field">Your name
+        <input id="pname" maxlength="12" autocomplete="nickname" placeholder="Jenil">
+      </label>
+      <p class="label">Colour of your top <span>so other phones can tell players apart</span></p>
+      <div id="swatches" class="swatches" role="radiogroup" aria-label="Colour of your top"></div>
+      <button id="create" class="big">Create room</button>
+      <div class="join">
+        <input id="code" maxlength="4" autocomplete="off" autocapitalize="characters" placeholder="Code" aria-label="Room code">
+        <button id="join" class="alt">Join room</button>
+      </div>
+      <p id="tagStatus" class="note" role="status"></p>
+      <button id="tagBack" class="link">Back</button>
+    </div>
+  </section>
+
+  <section id="lobby" class="panel" hidden>
+    <div class="card">
+      <p class="label">Room code</p>
+      <p id="roomCode" class="code">----</p>
+      <p class="note">Friends open this page, tap Laser tag, type this code and Join.</p>
+      <ul id="lobbyList" class="players"></ul>
+      <button id="startRound" class="big">Start game</button>
+      <p id="lobbyWait" class="note"></p>
+      <button id="leaveLobby" class="link">Leave room</button>
+    </div>
+  </section>
+
+  <section id="tagEnd" class="panel" hidden>
+    <div class="card">
+      <h1 id="endTitle">Game over</h1>
+      <ul id="endList" class="players"></ul>
+      <button id="nextRound" class="big">Next round</button>
+      <p id="endWait" class="note"></p>
+      <button id="leaveEnd" class="link">Leave room</button>
     </div>
   </section>
 
