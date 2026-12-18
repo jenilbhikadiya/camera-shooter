@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Camera Shooter</string>
+    <string name="title_activity_main">Camera Shooter</string>
+    <string name="package_name">com.jenilbhikadiya.camerashooter</string>
+    <string name="custom_url_scheme">com.jenilbhikadiya.camerashooter</string>
+</resources>

@@ -1,0 +1,7 @@
+{
+  "appId": "com.jenilbhikadiya.camerashooter",
+  "appName": "Camera Shooter",
+  "webDir": "dist",
+  "ios": { "contentInset": "never" },
+  "android": { "allowMixedContent": false }
+}
