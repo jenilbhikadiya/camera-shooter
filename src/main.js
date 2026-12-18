@@ -13,6 +13,7 @@ import { initTag } from './tag.js';
 const $ = (id) => document.getElementById(id);
 const D2R = Math.PI / 180;
 const MAG = 12;
+const RELOAD_TIME = 1.3; // seconds
 
 // ---------- renderer & scenes ----------
 const canvas = $('gl');
@@ -70,6 +71,7 @@ function block(parent, color, sx, sy, sz, x, y, z, emissive) {
 
 // ---------- the gun ----------
 const gun = new THREE.Group();
+let magazine = null;
 {
   const body = 0x2b2f3a, dark = 0x16181f, metal = 0x8a93a6, orange = 0xff6a2b;
   block(gun, body, 0.16, 0.16, 0.62, 0, 0, 0);            // receiver
@@ -79,7 +81,7 @@ const gun = new THREE.Group();
   block(gun, dark, 0.05, 0.07, 0.08, 0, 0.15, 0.12);      // rear sight
   block(gun, dark, 0.04, 0.07, 0.05, 0, 0.13, -0.3);      // front sight
   block(gun, body, 0.12, 0.26, 0.12, 0, -0.18, 0.18).rotation.x = 0.25; // grip
-  block(gun, orange, 0.1, 0.22, 0.12, 0, -0.17, -0.12);   // magazine
+magazine = block(gun, orange, 0.1, 0.22, 0.12, 0, -0.17, -0.12); // magazine (drops out on reload)
   block(gun, body, 0.14, 0.14, 0.24, 0, -0.02, 0.38);     // stock
 }
 const flashMesh = new THREE.Mesh(
@@ -193,7 +195,11 @@ const sfx = {
   boom() { noise(0.45, 500, 'lowpass', 0.9); tone(120, 40, 0.35, 'sine', 0.4); },
   hurt() { tone(160, 60, 0.3, 'sawtooth', 0.25); noise(0.2, 300, 'lowpass', 0.5); },
   empty() { tone(1400, 1200, 0.03, 'square', 0.06); },
-  reload() { tone(500, 700, 0.06, 'square', 0.07); setTimeout(() => tone(700, 900, 0.06, 'square', 0.07), 120); },
+  reload() { // mag out, mag in, slide
+    tone(500, 300, 0.05, 'square', 0.08); noise(0.05, 2500, 'highpass', 0.25);
+    setTimeout(() => { tone(700, 900, 0.05, 'square', 0.09); noise(0.05, 3000, 'highpass', 0.3); }, RELOAD_TIME * 600);
+    setTimeout(() => { noise(0.09, 1800, 'bandpass', 0.45); tone(900, 1400, 0.05, 'square', 0.06); }, RELOAD_TIME * 880);
+  },
   wave() { tone(440, 880, 0.25, 'triangle', 0.15); },
 };
 const buzz = (ms) => { try { navigator.vibrate?.(ms); } catch { /* not supported */ } };
@@ -340,6 +346,7 @@ addEventListener('pointercancel', () => { drag = null; });
 document.addEventListener('pointerlockchange', () => { locked = document.pointerLockElement === canvas; });
 
 $('fire').addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); fire(); });
+$('reloadBtn').addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); initAudio(); reload(); });
 $('recal').addEventListener('click', (e) => { e.stopPropagation(); recenter(); toast('Recentered'); });
 addEventListener('keydown', (e) => {
   if (state !== 'play') return;
@@ -531,7 +538,7 @@ function damage(e, point) {
 
 function reload() {
   if (reloading > 0 || ammo === MAG || state !== 'play') return;
-  reloading = 1.1;
+  reloading = RELOAD_TIME;
   sfx.reload();
   $('ammo').parentElement.classList.add('reload');
   updateHud();
@@ -570,7 +577,10 @@ function nextWave() {
 function updateHud() {
   $('score').textContent = score;
   $('wave').textContent = wave;
-  $('ammo').textContent = reloading > 0 ? '··' : ammo;
+  $('ammo').textContent = reloading > 0 ? 'Reloading' : ammo;
+  $('ammo').parentElement.classList.toggle('low', reloading <= 0 && ammo <= 3);
+  $('reloadBtn').classList.toggle('nudge', reloading <= 0 && ammo <= 3);
+  if (reloading <= 0) $('reloadBar').style.width = (ammo / MAG * 100) + '%';
   if (mode === 'tag') return; // laser tag draws its own health
   const bar = $('hp');
   bar.style.width = hp + '%';
@@ -714,19 +724,21 @@ function tick(ts) {
         if (state !== 'play') break;
       }
     }
-    // reload & combo timers
-    if (reloading > 0) {
-      reloading -= dt;
-      if (reloading <= 0) {
-        reloading = 0; ammo = MAG;
-        $('ammo').parentElement.classList.remove('reload');
-        updateHud();
-      }
-    }
     if (comboT > 0) { comboT -= dt; if (comboT <= 0) $('combo').classList.remove('on'); }
   } else {
     // idle drones circling behind the menu
     for (const e of enemies) e.mesh.rotation.y += dt;
+  }
+
+  // reload timer (both modes)
+  if (state === 'play' && reloading > 0) {
+    reloading -= dt;
+    $('reloadBar').style.width = ((1 - Math.max(0, reloading) / RELOAD_TIME) * 100) + '%';
+    if (reloading <= 0) {
+      reloading = 0; ammo = MAG;
+      $('ammo').parentElement.classList.remove('reload');
+      updateHud();
+    }
   }
 
   updateDebris(dt);
@@ -735,7 +747,12 @@ function tick(ts) {
   // gun: recoil, sway, bob, reload dip
   recoil = Math.max(0, recoil - dt * 9);
   if (recoil < 0.6) flashMesh.visible = false;
-  const reloadDip = reloading > 0 ? Math.sin((1 - reloading / 1.1) * Math.PI) : 0;
+  const rp = reloading > 0 ? 1 - reloading / RELOAD_TIME : 0; // reload progress 0..1
+  const reloadDip = reloading > 0 ? Math.sin(rp * Math.PI) : 0;
+  // magazine drops out in the first half of the reload and slides back in
+  const magOut = reloading > 0 ? Math.max(0, Math.sin(Math.min(rp / 0.7, 1) * Math.PI)) : 0;
+  magazine.position.y = -0.17 - magOut * 0.5;
+  magazine.visible = magOut < 0.95;
   const sway = THREE.MathUtils.clamp(aim.lastTurn * 0.03, -0.12, 0.12);
   gun.position.set(
     gunRest.x + sway,
