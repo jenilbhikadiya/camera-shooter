@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { initTag } from './tag.js';
 
 // ---------------------------------------------------------------------------
 // Camera shooter: an AR arcade shooter.
@@ -201,6 +202,7 @@ const buzz = (ms) => { try { navigator.vibrate?.(ms); } catch { /* not supported
 const video = $('cam');
 let hasCamera = false;
 async function startCamera() {
+  if (video.srcObject) return true;
   if (!navigator.mediaDevices?.getUserMedia) return false;
   try {
     const stream = await navigator.mediaDevices.getUserMedia({
@@ -305,12 +307,13 @@ let drag = null;
 let locked = false;
 canvas.addEventListener('pointerdown', (e) => {
   if (state !== 'play') return;
+  if (mode === 'tag') { fire(); return; } // in laser tag you aim by pointing the phone
   if (locked) { fire(); return; }
   drag = { id: e.pointerId, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, moved: false };
   if (aim.sensors) fire(); // with motion aim, a touch is always a shot
 });
 addEventListener('pointermove', (e) => {
-  if (state !== 'play') return;
+  if (state !== 'play' || mode === 'tag') return;
   if (locked) {
     aim.yaw -= e.movementX * 0.0025;
     aim.pitch -= e.movementY * 0.0025;
@@ -439,6 +442,13 @@ let tracerT = 0;
 
 // ---------- game state ----------
 let state = 'menu';
+let mode = 'solo'; // 'solo' (drones) or 'tag' (real players)
+const setMode = (m) => {
+  mode = m;
+  document.body.classList.toggle('mode-tag', m === 'tag');
+  document.body.classList.toggle('mode-solo', m !== 'tag');
+};
+setMode('solo');
 let score = 0, wave = 1, hp = 100, ammo = MAG, reloading = 0, kills = 0, killsNeeded = 0;
 let spawnT = 0, combo = 0, comboT = 0, recoil = 0, best = 0;
 try { best = +localStorage.getItem('camshooter.best') || 0; } catch { /* storage blocked */ }
@@ -461,6 +471,13 @@ function fire() {
   const cross = $('cross');
   cross.classList.remove('kick'); void cross.offsetWidth; cross.classList.add('kick');
   setTimeout(() => cross.classList.remove('kick'), 90);
+
+  if (mode === 'tag') {
+    tag.shoot();
+    if (ammo === 0) setTimeout(reload, 250);
+    updateHud();
+    return;
+  }
 
   camera.updateMatrixWorld();
   ray.setFromCamera(center, camera);
@@ -554,6 +571,7 @@ function updateHud() {
   $('score').textContent = score;
   $('wave').textContent = wave;
   $('ammo').textContent = reloading > 0 ? '··' : ammo;
+  if (mode === 'tag') return; // laser tag draws its own health
   const bar = $('hp');
   bar.style.width = hp + '%';
   bar.classList.toggle('low', hp <= 35);
@@ -585,6 +603,8 @@ let booted = false;
 async function begin(e) {
   const btn = e.currentTarget;
   btn.disabled = true;
+  setMode('solo');
+  $('hpLabel').textContent = 'Health';
   initAudio();
   if (!booted) {
     booted = true;
@@ -659,7 +679,9 @@ function tick(ts) {
   const time = timer.getElapsed();
   updateAim(dt);
 
-  if (state === 'play') {
+  if (state === 'play' && mode === 'tag') {
+    tag.update(performance.now());
+  } else if (state === 'play') {
     // spawning
     spawnT -= dt;
     const maxAlive = 3 + wave;
@@ -723,7 +745,7 @@ function tick(ts) {
   gun.rotation.x = recoil * 0.25 - reloadDip * 0.6;
   gun.rotation.z = -sway * 1.2 + reloadDip * 0.4;
 
-  if (state === 'play') updateArrows();
+  if (state === 'play' && mode === 'solo') updateArrows();
   else for (const a of arrowEls) a.style.display = 'none';
 
   renderer.clear();
@@ -749,3 +771,48 @@ for (let i = 0; i < 2; i++) {
   enemies[i].mesh.position.set(i ? 2.2 : -2.4, i ? 0.6 : -0.3, -6.5);
 }
 requestAnimationFrame(tick);
+
+// ---------- laser tag hookup ----------
+const tag = initTag({
+  video,
+  async startCamera() {
+    initAudio();
+    const ok = await startCamera();
+    if (ok) hasCamera = true;
+    return ok;
+  },
+  enterPlay() {
+    setMode('tag');
+    for (const e of [...enemies]) removeEnemy(e);
+    if (room) room.visible = false;
+    scene.fog = null;
+    renderer.setClearColor(0x000000, 0);
+    camera.quaternion.identity();
+    ammo = MAG; reloading = 0;
+    $('ammo').parentElement.classList.remove('reload');
+    $('hud').hidden = false;
+    state = 'play';
+    updateHud();
+  },
+  pausePlay() {
+    state = 'paused';
+    $('hud').hidden = true;
+  },
+  exitToMenu() {
+    state = 'menu';
+    $('hud').hidden = true;
+    setMode('solo');
+    if (room) { room.visible = true; scene.fog = new THREE.Fog(0xe9e4da, 18, 40); renderer.setClearColor(0xe9e4da, 1); }
+  },
+  sfx, buzz, toast,
+  flash() {
+    const f = $('flash');
+    f.classList.add('hit');
+    setTimeout(() => f.classList.remove('hit'), 60);
+  },
+  hitmark() {
+    const c = $('cross');
+    c.classList.add('hitmark');
+    setTimeout(() => c.classList.remove('hitmark'), 150);
+  },
+});
