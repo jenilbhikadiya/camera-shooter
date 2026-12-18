@@ -15,6 +15,15 @@ const BODY_DMG = 20;
 const HEAD_DMG = 34;
 const MIN_HIT_GAP = 140; // ms, host-side guard against spam
 
+const ADJ = ['Swift', 'Sly', 'Bold', 'Neon', 'Turbo', 'Silent', 'Rapid', 'Lucky', 'Fierce', 'Sneaky', 'Ice', 'Blaze', 'Ghost', 'Hyper'];
+const NOUN = ['Fox', 'Hawk', 'Wolf', 'Tiger', 'Viper', 'Cobra', 'Shark', 'Panda', 'Raven', 'Lynx', 'Bolt', 'Ninja', 'Comet', 'Yeti'];
+const pick = (a) => a[Math.floor(Math.random() * a.length)];
+/** A fun default name like "NeonFox42" (always 12 characters or fewer). */
+export function randomName() {
+  const base = (pick(ADJ) + pick(NOUN)).slice(0, 10);
+  return base + Math.floor(10 + Math.random() * 90);
+}
+
 export function initTag(api) {
   // api: { video, startCamera, enterPlay, exitToMenu, sfx, buzz, toast, flash, hitmark }
   const ov = $('ov');
@@ -34,10 +43,12 @@ export function initTag(api) {
 
   // ---------- setup panel ----------
   let colour = 'red';
+  $('reroll').addEventListener('click', () => { $('pname').value = randomName(); });
   try {
     $('pname').value = localStorage.getItem('camshooter.name') || '';
     colour = localStorage.getItem('camshooter.colour') || 'red';
   } catch { /* storage blocked */ }
+  if (!$('pname').value) $('pname').value = randomName();
   $('swatches').innerHTML = COLOURS.map((c) =>
     `<button type="button" role="radio" aria-label="${c.label}" data-c="${c.id}" style="background:rgb(${c.rgb})"></button>`).join('');
   const paintSwatches = () => {
@@ -60,7 +71,8 @@ export function initTag(api) {
   $('code').addEventListener('keydown', (e) => { if (e.key === 'Enter') connect(false); });
 
   function myName() {
-    const n = $('pname').value.trim().slice(0, 12) || 'Player';
+    const n = $('pname').value.trim().slice(0, 12) || randomName();
+    $('pname').value = n;
     try {
       localStorage.setItem('camshooter.name', n);
       localStorage.setItem('camshooter.colour', colour);

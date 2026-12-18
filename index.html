@@ -36,9 +36,10 @@
     <div id="cross"><i></i><i></i><i></i><i></i></div>
     <div id="toast"></div>
     <div class="bottom">
-      <div class="ammo"><b id="ammo">12</b><span>/ 12</span></div>
+      <div class="ammo"><b id="ammo">12</b><span>/ 12</span><div class="rbar"><i id="reloadBar"></i></div></div>
       <button id="recal" class="small solo" aria-label="Recenter aim">Recenter</button>
       <button id="leaveGame" class="small tag" aria-label="Leave room">Leave</button>
+      <button id="reloadBtn" aria-label="Reload">Reload</button>
       <button id="fire" aria-label="Fire">Fire</button>
     </div>
   </div>
@@ -63,7 +64,10 @@
     <div class="card">
       <h1>Laser tag</h1>
       <label class="field">Your name
-        <input id="pname" maxlength="12" autocomplete="nickname" placeholder="Jenil">
+        <span class="namerow">
+          <input id="pname" maxlength="12" autocomplete="nickname" placeholder="Your name">
+          <button id="reroll" type="button" class="small" aria-label="Pick a random name">Random</button>
+        </span>
       </label>
       <p class="label">Colour of your top <span>so other phones can tell players apart</span></p>
       <div id="swatches" class="swatches" role="radiogroup" aria-label="Colour of your top"></div>
