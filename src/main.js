@@ -134,7 +134,12 @@ function loadGun(w) {
     model.position.sub(c); // centre it on the holder
     const muzzle = new THREE.Vector3(0, (box.min.y - box.getCenter(new THREE.Vector3()).y + size.y * w.muzzleY) * s, -size.z * s / 2);
     const magazine = w.magNode ? model.getObjectByName(w.magNode) : null;
-    gunModels.set(w.id, { root: holder, muzzle, magazine, magRest: magazine?.position.clone() });
+    const handle = w.handleNode ? model.getObjectByName(w.handleNode) : null;
+    gunModels.set(w.id, {
+      root: holder, muzzle,
+      magazine, magRest: magazine?.position.clone(),
+      handle, handleRest: handle?.position.clone(),
+    });
     if (weapon.id === w.id) showGun();
   }, undefined, (e) => console.warn('Gun model failed to load, using the simple gun:', e));
 }
@@ -241,10 +246,12 @@ function selectWeapon(w) {
   ammo = ammoBy[w.id];
   try { localStorage.setItem('camshooter.weapon', w.id); } catch { /* storage blocked */ }
   reloading = 0;
+  sfx.stopReload();
+  cancelReloadUi();
   $('ammo').parentElement.classList.remove('reload');
   switching = 0.45;
   fireCooldown = 0.45;
-  sfx.reload();
+  sfx.swap();
   showGun();
   $('weaponBtn').innerHTML = `<b>${w.name}</b><span>${w.kind}</span>`;
   updateHud();
@@ -299,19 +306,59 @@ function buildRoom() {
   renderer.setClearColor(0xe9e4da, 1);
 }
 
-// ---------- audio (synthesised, no files) ----------
+// ---------- audio ----------
+// Real recordings (CC0, assets/sounds/CREDITS.md) for gunshots and reloads,
+// small synthesised blips for the rest. Recordings load on the first tap.
 let actx = null;
 let noiseBuf = null;
+let master = null;
+const SAMPLES = ['ak47_shot_1', 'ak47_shot_2', 'pistol_shot_1', 'sniper_shot', 'mag_out', 'mag_in', 'bolt', 'pistol_slide', 'dry_fire', 'hitmarker'];
+const buffers = new Map();
 function initAudio() {
   try {
     actx = actx || new (window.AudioContext || window.webkitAudioContext)();
     if (actx.state === 'suspended') actx.resume();
+    if (!master) {
+      // a gentle limiter so rapid fire doesn't clip
+      master = actx.createDynamicsCompressor();
+      master.threshold.value = -10; master.ratio.value = 8; master.attack.value = 0.002; master.release.value = 0.15;
+      master.connect(actx.destination);
+    }
     if (!noiseBuf) {
       noiseBuf = actx.createBuffer(1, actx.sampleRate * 0.6, actx.sampleRate);
       const d = noiseBuf.getChannelData(0);
       for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      for (const name of SAMPLES) {
+        fetch(new URL(`../assets/sounds/${name}.mp3`, import.meta.url).href)
+          .then((r) => r.arrayBuffer())
+          .then((ab) => new Promise((ok, bad) => actx.decodeAudioData(ab, ok, bad)))
+          .then((buf) => buffers.set(name, buf))
+          .catch((e) => console.warn('Sound failed to load:', name, e));
+      }
     }
   } catch { actx = null; }
+}
+const shotVoices = [];
+/** Plays a recording; returns the source (or null if not loaded yet). */
+function sample(name, { vol = 1, rate = 1, at = 0, shot = false } = {}) {
+  const buf = actx && buffers.get(name);
+  if (!buf) return null;
+  const src = actx.createBufferSource();
+  src.buffer = buf;
+  src.playbackRate.value = rate * (0.97 + Math.random() * 0.06);
+  const g = actx.createGain();
+  g.gain.value = vol;
+  src.connect(g).connect(master);
+  src.start(actx.currentTime + at);
+  if (shot) { // keep automatic fire from stacking up too many tails
+    shotVoices.push({ src, g });
+    if (shotVoices.length > 5) {
+      const old = shotVoices.shift();
+      old.g.gain.setTargetAtTime(0, actx.currentTime, 0.03);
+    }
+    src.onended = () => { const i = shotVoices.findIndex((v) => v.src === src); if (i >= 0) shotVoices.splice(i, 1); };
+  }
+  return src;
 }
 function noise(dur, freq, type, vol) {
   if (!actx) return;
@@ -323,7 +370,7 @@ function noise(dur, freq, type, vol) {
   const g = actx.createGain();
   g.gain.setValueAtTime(vol, t);
   g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-  src.connect(filt).connect(g).connect(actx.destination);
+  src.connect(filt).connect(g).connect(master);
   src.start(t); src.stop(t + dur);
 }
 function tone(f0, f1, dur, type, vol) {
@@ -336,25 +383,35 @@ function tone(f0, f1, dur, type, vol) {
   const g = actx.createGain();
   g.gain.setValueAtTime(vol, t);
   g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-  o.connect(g).connect(actx.destination);
+  o.connect(g).connect(master);
   o.start(t); o.stop(t + dur);
 }
+const STEP_SOUND = { out: ['mag_out', 0.9], in: ['mag_in', 1], bolt: ['bolt', 0.9], slide: ['pistol_slide', 1] };
+let reloadVoices = [];
 const sfx = {
-  shot(kind) {
-    if (kind === 'pistol') { noise(0.1, 2600, 'bandpass', 0.7); tone(700, 120, 0.07, 'square', 0.1); }
-    else if (kind === 'sniper') { noise(0.6, 700, 'lowpass', 1); noise(0.15, 2200, 'bandpass', 0.6); tone(160, 40, 0.5, 'sine', 0.5); }
-    else if (kind === 'ak') { noise(0.16, 1200, 'bandpass', 0.75); tone(260, 60, 0.12, 'sawtooth', 0.14); }
-    else { noise(0.13, 1700, 'bandpass', 0.65); tone(380, 80, 0.1, 'square', 0.12); }
+  shot(w) {
+    if (sample(w.shot[0], { rate: w.shot[1], vol: 0.85, shot: true })) return;
+    noise(0.13, 1700, 'bandpass', 0.65); tone(380, 80, 0.1, 'square', 0.12); // until recordings load
   },
-  hit() { tone(900, 1300, 0.06, 'square', 0.08); },
+  hit() { if (!sample('hitmarker', { vol: 0.6 })) tone(900, 1300, 0.06, 'square', 0.08); },
   boom() { noise(0.45, 500, 'lowpass', 0.9); tone(120, 40, 0.35, 'sine', 0.4); },
   hurt() { tone(160, 60, 0.3, 'sawtooth', 0.25); noise(0.2, 300, 'lowpass', 0.5); },
-  empty() { tone(1400, 1200, 0.03, 'square', 0.06); },
-  reload() { // mag out, mag in, slide
-    tone(500, 300, 0.05, 'square', 0.08); noise(0.05, 2500, 'highpass', 0.25);
-    setTimeout(() => { tone(700, 900, 0.05, 'square', 0.09); noise(0.05, 3000, 'highpass', 0.3); }, weapon.reload * 600);
-    setTimeout(() => { noise(0.09, 1800, 'bandpass', 0.45); tone(900, 1400, 0.05, 'square', 0.06); }, weapon.reload * 880);
+  empty() { if (!sample('dry_fire', { vol: 0.9 })) tone(1400, 1200, 0.03, 'square', 0.06); },
+  /** Schedules the gun's reload recordings in step with its animation. */
+  reload(w) {
+    sfx.stopReload();
+    for (const [kind, t] of w.steps) {
+      const [name, vol] = STEP_SOUND[kind];
+      const v = sample(name, { vol, at: t * w.reload });
+      if (v) reloadVoices.push(v);
+      else setTimeout(() => tone(700, 900, 0.05, 'square', 0.08), t * w.reload * 1000);
+    }
   },
+  stopReload() {
+    for (const v of reloadVoices) { try { v.stop(); } catch { /* already done */ } }
+    reloadVoices = [];
+  },
+  swap() { sample('bolt', { vol: 0.5, rate: 1.3 }) || tone(500, 700, 0.06, 'square', 0.07); },
   wave() { tone(440, 880, 0.25, 'triangle', 0.15); },
 };
 const buzz = (ms) => { try { navigator.vibrate?.(ms); } catch { /* not supported */ } };
@@ -639,7 +696,7 @@ function fire() {
   ammo--;
   fireCooldown = 60 / weapon.rpm;
   recoil = 1;
-  sfx.shot(weapon.sound);
+  sfx.shot(weapon);
   buzz(weapon.sound === 'sniper' ? 40 : 12);
   ejectShell();
   flashMesh.visible = true;
@@ -706,11 +763,31 @@ function damage(e, point) {
   updateHud();
 }
 
+let reloadId = 0;
+const RING = 2 * Math.PI * 44; // reload ring circumference (svg units)
+function reloadDone() {
+  const ring = $('rring');
+  ring.classList.add('done');
+  $('rlabel').textContent = 'Reloaded';
+  const a = $('ammo').parentElement;
+  a.classList.remove('pop'); void a.offsetWidth; a.classList.add('pop');
+  setTimeout(() => { ring.classList.remove('on', 'done'); $('rlabel').textContent = 'Reloading'; }, 450);
+}
+function cancelReloadUi() {
+  reloadId++;
+  $('rring').classList.remove('on', 'done');
+}
 function reload() {
   if (reloading > 0 || ammo === weapon.mag || state !== 'play') return;
   reloading = weapon.reload;
-  sfx.reload();
+  sfx.reload(weapon);
+  // a little haptic tick as the magazine seats and the bolt goes home
+  const id = ++reloadId;
+  for (const [kind, t] of weapon.steps) {
+    if (kind !== 'out') setTimeout(() => { if (reloadId === id && reloading > 0) buzz(kind === 'in' ? 18 : 25); }, t * weapon.reload * 1000);
+  }
   $('ammo').parentElement.classList.add('reload');
+  $('rring').classList.add('on');
   updateHud();
 }
 
@@ -747,7 +824,7 @@ function nextWave() {
 function updateHud() {
   $('score').textContent = score;
   $('wave').textContent = wave;
-  $('ammo').textContent = reloading > 0 ? 'Reloading' : ammo;
+  $('ammo').textContent = reloading > 0 ? '•••' : ammo;
   $('magSize').textContent = '/ ' + weapon.mag;
   $('ammo').parentElement.classList.toggle('low', reloading <= 0 && ammo <= Math.ceil(weapon.mag / 5));
   $('reloadBtn').classList.toggle('nudge', reloading <= 0 && ammo <= Math.ceil(weapon.mag / 5));
@@ -760,7 +837,7 @@ function updateHud() {
 
 function resetGame() {
   for (const e of [...enemies]) removeEnemy(e);
-  score = 0; wave = 1; hp = 100; ammo = weapon.mag; reloading = 0; kills = 0; killsNeeded = 8;
+  score = 0; wave = 1; hp = 100; ammo = weapon.mag; reloading = 0; sfx.stopReload(); cancelReloadUi(); kills = 0; killsNeeded = 8;
   spawnT = 1.2; combo = 0; comboT = 0;
   updateHud();
 }
@@ -851,6 +928,50 @@ function updateArrows() {
   for (let i = n; i < arrowEls.length; i++) arrowEls[i].style.display = 'none';
 }
 
+// ---------- reload animation ----------
+// The pose follows the gun's reload steps (weapons.js), so the motion lands on
+// the same beats as the recorded sounds: tilt in, magazine out, new magazine
+// slapped in, bolt / slide racked, back to the shoulder.
+const REST_POSE = { dx: 0, dy: 0, dz: 0, pitch: 0, yaw: 0, roll: 0, mag: 0, bolt: 0, shake: 0 };
+const smooth = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
+const bump = (t, at, w) => Math.max(0, 1 - Math.abs(t - at) / w); // short spike around `at`
+function reloadPose(w, t) {
+  const into = smooth(t / 0.14), back = 1 - smooth((t - 0.86) / 0.14);
+  const hold = Math.min(into, back);
+  const p = { ...REST_POSE };
+  const isPistol = w.sound === 'pistol';
+  p.roll = hold * (isPistol ? 0.45 : 0.8);
+  p.pitch = hold * (isPistol ? 0.35 : 0.25);
+  p.yaw = -hold * 0.1;
+  p.dx = -hold * 0.03;
+  p.dy = -hold * 0.04;
+  let outAt = 0.14, inAt = 0.56;
+  for (const [kind, at] of w.steps) {
+    if (kind === 'out') {
+      outAt = at;
+      p.pitch -= bump(t, at, 0.06) * 0.1;   // tug the magazine out
+      p.dy -= bump(t, at, 0.06) * 0.015;
+    } else if (kind === 'in') {
+      inAt = at;
+      p.pitch += bump(t, at, 0.05) * 0.18;  // slap it home
+      p.dy += bump(t, at, 0.05) * 0.03;
+      p.shake = Math.max(p.shake, bump(t, at, 0.05));
+    } else { // bolt or slide
+      const pull = bump(t, at, 0.07);
+      p.dz += pull * (isPistol ? 0.02 : 0.05);
+      p.yaw -= pull * 0.12;
+      p.bolt = Math.max(p.bolt, pull);
+      p.shake = Math.max(p.shake, bump(t, at + 0.04, 0.04));
+    }
+  }
+  // magazine: drops away after `out`, new one rises and seats at `in`
+  if (t > outAt && t < inAt) {
+    const mid = (outAt + inAt) / 2;
+    p.mag = t < mid ? smooth((t - outAt) / (mid - outAt) * 1.6) : 1 - smooth((t - mid) / (inAt - mid));
+  }
+  return p;
+}
+
 // ---------- main loop ----------
 const timer = new THREE.Timer();
 const toCam = new THREE.Vector3();
@@ -904,10 +1025,13 @@ function tick(ts) {
   // reload timer (both modes)
   if (state === 'play' && reloading > 0) {
     reloading -= dt;
-    $('reloadBar').style.width = ((1 - Math.max(0, reloading) / weapon.reload) * 100) + '%';
+    const prog = 1 - Math.max(0, reloading) / weapon.reload;
+    $('reloadBar').style.width = (prog * 100) + '%';
+    $('rarc').style.strokeDashoffset = String(RING * (1 - prog));
     if (reloading <= 0) {
       reloading = 0; ammo = weapon.mag;
       $('ammo').parentElement.classList.remove('reload');
+      reloadDone();
       updateHud();
     }
   }
@@ -925,26 +1049,33 @@ function tick(ts) {
   recoil = Math.max(0, recoil - dt * (weapon.auto ? 14 : 7));
   if (recoil < 0.6) flashMesh.visible = false;
   const rp = reloading > 0 ? 1 - reloading / weapon.reload : 0; // reload progress 0..1
-  const reloadDip = reloading > 0 ? Math.sin(rp * Math.PI) : 0;
+  const rl = reloading > 0 ? reloadPose(weapon, rp) : REST_POSE;
   const swap = switching > 0 ? Math.sin((switching / 0.45) * Math.PI) : 0;
   const sway = THREE.MathUtils.clamp(aim.lastTurn * 0.03, -0.12, 0.12);
   const k = weapon.kick;
   gun.position.set(
-    gunRest.x + sway * 0.3,
-    gunRest.y - reloadDip * 0.06 - swap * 0.25 + Math.sin(time * 2) * 0.002,
-    gunRest.z + recoil * 0.04 * k
+    gunRest.x + sway * 0.3 + rl.dx,
+    gunRest.y + rl.dy - swap * 0.25 + Math.sin(time * 2) * 0.002,
+    gunRest.z + recoil * 0.04 * k + rl.dz
   );
   // kick up on each shot; on reload tilt the gun over to swap the magazine
-  gun.rotation.set(recoil * 0.14 * k + reloadDip * 0.3, gunYaw - sway * 0.4, -sway * 0.5 - reloadDip * 0.65);
+  gun.rotation.set(recoil * 0.14 * k + rl.pitch, gunYaw - sway * 0.4 + rl.yaw, -sway * 0.5 - rl.roll);
   flashLight.intensity = flashMesh.visible ? 6 : 0;
-  // magazine drops out, then is pushed back in (models that have a separate magazine)
+  // moving parts on models that have them: magazine out and back in, charging handle
   const gm = gunModels.get(weapon.id);
   if (gm?.magazine) {
-    const out = reloading > 0 ? Math.max(0, Math.sin(Math.min(rp / 0.75, 1) * Math.PI)) : 0;
     gm.magazine.position.copy(gm.magRest);
-    gm.magazine.position.y -= out * 0.35;
-    gm.magazine.visible = out < 0.9;
+    gm.magazine.position.y -= rl.mag * 0.6;
+    gm.magazine.position.z += rl.mag * 0.12;
+    gm.magazine.visible = rl.mag < 0.95;
   }
+  if (gm?.handle) {
+    gm.handle.position.copy(gm.handleRest);
+    gm.handle.position.z += rl.bolt * 0.12;
+  }
+  // camera shake on the hard moments (mag seated, bolt home)
+  const shake = rl.shake;
+  gunCam.position.set((Math.random() - 0.5) * shake * 0.004, (Math.random() - 0.5) * shake * 0.004, 0);
 
   if (state === 'play' && mode === 'solo') updateArrows();
   else for (const a of arrowEls) a.style.display = 'none';
@@ -991,7 +1122,7 @@ const tag = initTag({
     scene.fog = null;
     renderer.setClearColor(0x000000, 0);
     camera.quaternion.identity();
-    ammo = weapon.mag; reloading = 0;
+    ammo = weapon.mag; reloading = 0; sfx.stopReload(); cancelReloadUi();
     $('ammo').parentElement.classList.remove('reload');
     $('hud').hidden = false;
     state = 'play';
