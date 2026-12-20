@@ -61,6 +61,7 @@
       </ul>
       <button id="tagBtn" class="big">Laser tag with friends</button>
       <button id="start" class="alt">Solo practice vs drones</button>
+      <button id="settingsBtn" class="link">Settings</button>
       <p id="note" class="note"></p>
       <p class="best">Best score <b id="best">0</b></p>
     </div>
@@ -108,6 +109,18 @@
       <button id="leaveEnd" class="link">Leave room</button>
     </div>
   </section>
+
+  <section id="settings" class="panel" hidden>
+    <div class="card">
+      <h1>Settings</h1>
+      <p class="label">Screen orientation</p>
+      <div id="orientChoices" class="choices" role="radiogroup" aria-label="Screen orientation"></div>
+      <p class="note">The game plays best sideways, so the app starts in landscape.</p>
+      <button id="settingsBack" class="big">Done</button>
+    </div>
+  </section>
+
+  <div id="rotate" hidden><b>Turn your phone sideways</b><button id="rotateSwitch" class="alt">Play in portrait instead</button></div>
 
   <section id="over" class="panel" hidden>
     <div class="card">

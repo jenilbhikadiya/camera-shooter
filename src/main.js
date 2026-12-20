@@ -3,6 +3,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { initTag } from './tag.js';
 import { WEAPONS, weaponById } from './weapons.js';
+import { CHOICES, getOrientation, setOrientation } from './orientation.js';
 
 // ---------------------------------------------------------------------------
 // Camera shooter: an AR arcade shooter.
@@ -232,11 +233,18 @@ function showGun() {
 }
 
 const gunRest = new THREE.Vector3();
-let gunYaw = 0;
+let gunYaw = 0, gunPitch = 0;
+const AIM_DIST = 8; // metres: the barrel converges on the crosshair at this range
+gun.rotation.order = 'YXZ';
 function placeGun() {
   const v = weapon.view[innerWidth < innerHeight ? 'p' : 'l'];
   gunRest.set(v[0], v[1], v[2]);
-  gunYaw = v[3];
+  // Point the barrel line (which runs through the muzzle, above the gun's
+  // centre) straight at the crosshair, which sits on the camera's centre line.
+  const muzzleY = gunModels.get(weapon.id)?.muzzle.y ?? 0.02;
+  const dx = -gunRest.x, dy = -(gunRest.y + muzzleY), dz = -AIM_DIST - gunRest.z;
+  gunYaw = Math.atan2(-dx, -dz);
+  gunPitch = Math.atan2(dy, Math.hypot(dx, dz));
 }
 
 function selectWeapon(w) {
@@ -716,7 +724,10 @@ function fire() {
   camera.updateMatrixWorld();
   ray.setFromCamera(center, camera);
   const hits = ray.intersectObjects(enemyRoots, true);
-  const start = new THREE.Vector3(0.18, -0.22, -0.4).applyMatrix4(camera.matrixWorld);
+  // the tracer starts at the muzzle as you see it on screen
+  gun.updateMatrixWorld();
+  const mz = flashLight.getWorldPosition(new THREE.Vector3()).project(gunCam);
+  const start = new THREE.Vector3(mz.x, mz.y, 0.6).unproject(camera);
   let end;
   if (hits.length) {
     end = hits[0].point;
@@ -1059,7 +1070,7 @@ function tick(ts) {
     gunRest.z + recoil * 0.04 * k + rl.dz
   );
   // kick up on each shot; on reload tilt the gun over to swap the magazine
-  gun.rotation.set(recoil * 0.14 * k + rl.pitch, gunYaw - sway * 0.4 + rl.yaw, -sway * 0.5 - rl.roll);
+  gun.rotation.set(gunPitch + recoil * 0.14 * k + rl.pitch, gunYaw - sway * 0.4 + rl.yaw, -sway * 0.5 - rl.roll);
   flashLight.intensity = flashMesh.visible ? 6 : 0;
   // moving parts on models that have them: magazine out and back in, charging handle
   const gm = gunModels.get(weapon.id);
@@ -1092,6 +1103,23 @@ function tick(ts) {
 // Behind the menu, show the room (or camera, once allowed) with a couple of idle drones.
 placeGun();
 resize();
+
+// ---------- settings ----------
+function renderOrientation() {
+  const cur = getOrientation();
+  $('orientChoices').innerHTML = CHOICES().map((c) =>
+    `<button type="button" role="radio" data-o="${c.id}" aria-checked="${c.id === cur}">${c.label}</button>`).join('');
+}
+$('orientChoices').addEventListener('click', async (e) => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  await setOrientation(b.dataset.o);
+  renderOrientation();
+});
+$('settingsBtn').addEventListener('click', () => { renderOrientation(); $('menu').hidden = true; $('settings').hidden = false; });
+$('settingsBack').addEventListener('click', () => { $('settings').hidden = true; $('menu').hidden = false; });
+setOrientation(getOrientation());
+document.addEventListener('orientationpref', renderOrientation);
 $('weaponBtn').innerHTML = `<b>${weapon.name}</b><span>${weapon.kind}</span>`;
 updateHud();
 if (!navigator.mediaDevices?.getUserMedia || !window.isSecureContext) { buildRoom(); booted = true; }
