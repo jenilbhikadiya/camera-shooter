@@ -1,5 +1,8 @@
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { initTag } from './tag.js';
+import { WEAPONS, weaponById } from './weapons.js';
 
 // ---------------------------------------------------------------------------
 // Camera shooter: an AR arcade shooter.
@@ -12,8 +15,6 @@ import { initTag } from './tag.js';
 
 const $ = (id) => document.getElementById(id);
 const D2R = Math.PI / 180;
-const MAG = 12;
-const RELOAD_TIME = 1.3; // seconds
 
 // ---------- renderer & scenes ----------
 const canvas = $('gl');
@@ -69,35 +70,184 @@ function block(parent, color, sx, sy, sz, x, y, z, emissive) {
   return m;
 }
 
-// ---------- the gun ----------
-const gun = new THREE.Group();
-let magazine = null;
+// ---------- the guns ----------
+// Realistic CC0 models (assets/guns/CREDITS.md), one per weapon in weapons.js.
+// Each is scaled to its real length and wrapped so its barrel points at -Z.
+// Until a model has loaded (or if it fails) a simple stand-in is shown.
+const gun = new THREE.Group();          // moves with recoil, sway and reload
+gunScene.add(gun);
+const fallbackGun = new THREE.Group();
 {
-  const body = 0x2b2f3a, dark = 0x16181f, metal = 0x8a93a6, orange = 0xff6a2b;
-  block(gun, body, 0.16, 0.16, 0.62, 0, 0, 0);            // receiver
-  block(gun, dark, 0.09, 0.09, 0.42, 0, 0.03, -0.5);      // barrel
-  block(gun, metal, 0.12, 0.12, 0.08, 0, 0.03, -0.72);    // muzzle
-  block(gun, orange, 0.17, 0.05, 0.4, 0, 0.1, -0.05);     // top stripe
-  block(gun, dark, 0.05, 0.07, 0.08, 0, 0.15, 0.12);      // rear sight
-  block(gun, dark, 0.04, 0.07, 0.05, 0, 0.13, -0.3);      // front sight
-  block(gun, body, 0.12, 0.26, 0.12, 0, -0.18, 0.18).rotation.x = 0.25; // grip
-magazine = block(gun, orange, 0.1, 0.22, 0.12, 0, -0.17, -0.12); // magazine (drops out on reload)
-  block(gun, body, 0.14, 0.14, 0.24, 0, -0.02, 0.38);     // stock
+  const body = 0x23262c, dark = 0x121417;
+  block(fallbackGun, body, 0.05, 0.07, 0.36, 0, 0, -0.08);
+  block(fallbackGun, dark, 0.025, 0.025, 0.3, 0, 0.02, -0.4);
+  block(fallbackGun, body, 0.035, 0.1, 0.05, 0, -0.07, 0.02).rotation.x = 0.3;
+  block(fallbackGun, dark, 0.035, 0.11, 0.06, 0, -0.08, -0.12);
+  block(fallbackGun, body, 0.045, 0.08, 0.2, 0, -0.01, 0.2);
 }
-const flashMesh = new THREE.Mesh(
-  new THREE.OctahedronGeometry(0.11, 0),
-  new THREE.MeshBasicMaterial({ color: 0xffd25a, transparent: true, opacity: 0.95 })
-);
-flashMesh.position.set(0, 0.03, -0.82);
+gun.add(fallbackGun);
+
+// Reflections so the metal reads as metal.
+{
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  gunScene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  gunScene.environmentIntensity = 0.6;
+}
+
+const gunModels = new Map(); // weapon id -> { root, muzzle: Vector3, magazine?, magRest? }
+const loader = new GLTFLoader();
+function loadGun(w) {
+  if (gunModels.has(w.id)) return;
+  gunModels.set(w.id, null); // loading
+  loader.load(new URL(`../assets/guns/${w.file}`, import.meta.url).href, (gltf) => {
+    const model = gltf.scene;
+    for (const name of w.hide || []) {
+      const n = model.getObjectByName(name);
+      if (n) n.visible = false;
+    }
+    model.traverse((o) => {
+      if (!o.isMesh) return;
+      const mats = Array.isArray(o.material) ? o.material : [o.material];
+      for (const m of mats) {
+        if (!m.map) { // untextured models: give the paint a used, real-metal finish
+          const n = (m.name || '').toLowerCase();
+          if (n.includes('wood')) { m.roughness = 0.6; m.metalness = 0; }
+          else if (n.includes('glass')) { m.roughness = 0.05; m.metalness = 0.2; }
+          else if (n.includes('black') || n.includes('polymer')) { m.roughness = 0.62; m.metalness = 0.15; }
+          else { m.roughness = 0.38; m.metalness = 0.8; }
+        }
+      }
+    });
+    model.rotation.y = w.rotY;
+    const holder = new THREE.Group();
+    holder.add(model);
+    holder.updateMatrixWorld(true);
+    // Measure only what is visible.
+    const box = new THREE.Box3();
+    model.traverse((o) => {
+      if (o.isMesh && isShown(o)) box.expandByObject(o);
+    });
+    const size = box.getSize(new THREE.Vector3());
+    const s = w.length / size.z;
+    model.scale.multiplyScalar(s);
+    const c = box.getCenter(new THREE.Vector3()).multiplyScalar(s);
+    model.position.sub(c); // centre it on the holder
+    const muzzle = new THREE.Vector3(0, (box.min.y - box.getCenter(new THREE.Vector3()).y + size.y * w.muzzleY) * s, -size.z * s / 2);
+    const magazine = w.magNode ? model.getObjectByName(w.magNode) : null;
+    gunModels.set(w.id, { root: holder, muzzle, magazine, magRest: magazine?.position.clone() });
+    if (weapon.id === w.id) showGun();
+  }, undefined, (e) => console.warn('Gun model failed to load, using the simple gun:', e));
+}
+function isShown(o) {
+  for (let n = o; n; n = n.parent) if (!n.visible) return false;
+  return true;
+}
+
+// Muzzle flash: a bright starburst sprite plus a quick light on the gun.
+const flashTex = (() => {
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const g = c.getContext('2d');
+  const grd = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  grd.addColorStop(0, 'rgba(255,255,230,1)');
+  grd.addColorStop(0.25, 'rgba(255,210,90,.95)');
+  grd.addColorStop(0.6, 'rgba(255,120,20,.35)');
+  grd.addColorStop(1, 'rgba(255,80,0,0)');
+  g.fillStyle = grd;
+  g.beginPath();
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * Math.PI * 2, r = i % 2 ? 22 : 64;
+    g.lineTo(64 + Math.cos(a) * r, 64 + Math.sin(a) * r);
+  }
+  g.closePath(); g.fill();
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+})();
+const flashMesh = new THREE.Sprite(new THREE.SpriteMaterial({
+  map: flashTex, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, transparent: true,
+}));
+flashMesh.renderOrder = 10;
 flashMesh.visible = false;
 gun.add(flashMesh);
-gun.scale.setScalar(0.55);
-gunScene.add(gun);
+const flashLight = new THREE.PointLight(0xffb347, 0, 1.2, 2);
+gun.add(flashLight);
+
+// Spent brass flying out of the ejection port.
+const shellGeo = new THREE.CylinderGeometry(0.0045, 0.0045, 0.022, 8).rotateZ(Math.PI / 2);
+const shellMat = new THREE.MeshStandardMaterial({ color: 0xc9a24a, metalness: 0.9, roughness: 0.3 });
+const shells = [];
+function ejectShell() {
+  let sh = shells.find((x) => x.t <= 0);
+  if (!sh) {
+    if (shells.length >= 16) return;
+    sh = { m: new THREE.Mesh(shellGeo, shellMat), v: new THREE.Vector3(), t: 0 };
+    gunScene.add(sh.m);
+    shells.push(sh);
+  }
+  gun.updateMatrixWorld();
+  sh.m.position.set(0.01, 0.03, -0.02).applyMatrix4(gun.matrixWorld);
+  sh.v.set(0.9 + Math.random() * 0.5, 0.9 + Math.random() * 0.5, 0.15);
+  sh.m.rotation.set(Math.random() * 3, Math.random() * 3, 0);
+  sh.m.visible = true;
+  sh.t = 0.7;
+}
+function updateShells(dt) {
+  for (const sh of shells) {
+    if (sh.t <= 0) continue;
+    sh.t -= dt;
+    sh.v.y -= 6 * dt;
+    sh.m.position.addScaledVector(sh.v, dt);
+    sh.m.rotation.x += dt * 20; sh.m.rotation.y += dt * 14;
+    if (sh.t <= 0) sh.m.visible = false;
+  }
+}
+
+// ---------- current weapon ----------
+let weapon = WEAPONS[0];
+try { weapon = weaponById(localStorage.getItem('camshooter.weapon')); } catch { /* storage blocked */ }
+const ammoBy = Object.fromEntries(WEAPONS.map((w) => [w.id, w.mag]));
+let switching = 0; // seconds left in the weapon-swap animation
+let fireCooldown = 0;
+let triggerHeld = false;
+WEAPONS.forEach(loadGun);
+
+function showGun() {
+  for (const [id, gm] of gunModels) {
+    if (!gm) continue;
+    if (id === weapon.id) { if (gm.root.parent !== gun) gun.add(gm.root); }
+    else if (gm.root.parent) gm.root.parent.remove(gm.root);
+  }
+  const gm = gunModels.get(weapon.id);
+  fallbackGun.visible = !gm;
+  const m = gm ? gm.muzzle : new THREE.Vector3(0, 0.02, -0.55);
+  flashMesh.position.copy(m).add(new THREE.Vector3(0, 0, -0.05));
+  flashLight.position.copy(m);
+  placeGun();
+}
+
 const gunRest = new THREE.Vector3();
+let gunYaw = 0;
 function placeGun() {
-  const portrait = innerWidth < innerHeight;
-  gunRest.set(portrait ? 0.1 : 0.2, portrait ? -0.3 : -0.24, -0.85);
-  gun.rotation.set(0, portrait ? 0.04 : 0.1, 0);
+  const v = weapon.view[innerWidth < innerHeight ? 'p' : 'l'];
+  gunRest.set(v[0], v[1], v[2]);
+  gunYaw = v[3];
+}
+
+function selectWeapon(w) {
+  if (w.id === weapon.id && switching <= 0) return;
+  ammoBy[weapon.id] = ammo;
+  weapon = w;
+  ammo = ammoBy[w.id];
+  try { localStorage.setItem('camshooter.weapon', w.id); } catch { /* storage blocked */ }
+  reloading = 0;
+  $('ammo').parentElement.classList.remove('reload');
+  switching = 0.45;
+  fireCooldown = 0.45;
+  sfx.reload();
+  showGun();
+  $('weaponBtn').innerHTML = `<b>${w.name}</b><span>${w.kind}</span>`;
+  updateHud();
 }
 
 // ---------- practice room (used when there is no camera feed) ----------
@@ -190,15 +340,20 @@ function tone(f0, f1, dur, type, vol) {
   o.start(t); o.stop(t + dur);
 }
 const sfx = {
-  shot() { noise(0.12, 1800, 'bandpass', 0.6); tone(420, 90, 0.1, 'square', 0.12); },
+  shot(kind) {
+    if (kind === 'pistol') { noise(0.1, 2600, 'bandpass', 0.7); tone(700, 120, 0.07, 'square', 0.1); }
+    else if (kind === 'sniper') { noise(0.6, 700, 'lowpass', 1); noise(0.15, 2200, 'bandpass', 0.6); tone(160, 40, 0.5, 'sine', 0.5); }
+    else if (kind === 'ak') { noise(0.16, 1200, 'bandpass', 0.75); tone(260, 60, 0.12, 'sawtooth', 0.14); }
+    else { noise(0.13, 1700, 'bandpass', 0.65); tone(380, 80, 0.1, 'square', 0.12); }
+  },
   hit() { tone(900, 1300, 0.06, 'square', 0.08); },
   boom() { noise(0.45, 500, 'lowpass', 0.9); tone(120, 40, 0.35, 'sine', 0.4); },
   hurt() { tone(160, 60, 0.3, 'sawtooth', 0.25); noise(0.2, 300, 'lowpass', 0.5); },
   empty() { tone(1400, 1200, 0.03, 'square', 0.06); },
   reload() { // mag out, mag in, slide
     tone(500, 300, 0.05, 'square', 0.08); noise(0.05, 2500, 'highpass', 0.25);
-    setTimeout(() => { tone(700, 900, 0.05, 'square', 0.09); noise(0.05, 3000, 'highpass', 0.3); }, RELOAD_TIME * 600);
-    setTimeout(() => { noise(0.09, 1800, 'bandpass', 0.45); tone(900, 1400, 0.05, 'square', 0.06); }, RELOAD_TIME * 880);
+    setTimeout(() => { tone(700, 900, 0.05, 'square', 0.09); noise(0.05, 3000, 'highpass', 0.3); }, weapon.reload * 600);
+    setTimeout(() => { noise(0.09, 1800, 'bandpass', 0.45); tone(900, 1400, 0.05, 'square', 0.06); }, weapon.reload * 880);
   },
   wave() { tone(440, 880, 0.25, 'triangle', 0.15); },
 };
@@ -313,10 +468,11 @@ let drag = null;
 let locked = false;
 canvas.addEventListener('pointerdown', (e) => {
   if (state !== 'play') return;
-  if (mode === 'tag') { fire(); return; } // in laser tag you aim by pointing the phone
-  if (locked) { fire(); return; }
+  // Holding down keeps firing with automatic guns.
+  if (mode === 'tag') { pullTrigger(); return; } // in laser tag you aim by pointing the phone
+  if (locked) { pullTrigger(); return; }
   drag = { id: e.pointerId, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, moved: false };
-  if (aim.sensors) fire(); // with motion aim, a touch is always a shot
+  if (aim.sensors) pullTrigger(); // with motion aim, a touch is always a shot
 });
 addEventListener('pointermove', (e) => {
   if (state !== 'play' || mode === 'tag') return;
@@ -337,33 +493,44 @@ addEventListener('pointermove', (e) => {
     aim.pitch += dy * k;
   }
 });
+function pullTrigger() { triggerHeld = true; fire(); }
 addEventListener('pointerup', (e) => {
+  triggerHeld = false;
   if (!drag || drag.id !== e.pointerId) return;
   if (!drag.moved && !aim.sensors && state === 'play') fire();
   drag = null;
 });
-addEventListener('pointercancel', () => { drag = null; });
+addEventListener('pointercancel', () => { drag = null; triggerHeld = false; });
 document.addEventListener('pointerlockchange', () => { locked = document.pointerLockElement === canvas; });
 
-$('fire').addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); fire(); });
+$('fire').addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); pullTrigger(); });
+$('weaponBtn').addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); });
+$('weaponBtn').addEventListener('click', (e) => {
+  e.stopPropagation();
+  initAudio();
+  selectWeapon(WEAPONS[(WEAPONS.indexOf(weapon) + 1) % WEAPONS.length]);
+  toast(`${weapon.name} · ${weapon.kind}`);
+});
 $('reloadBtn').addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); initAudio(); reload(); });
 $('recal').addEventListener('click', (e) => { e.stopPropagation(); recenter(); toast('Recentered'); });
 addEventListener('keydown', (e) => {
   if (state !== 'play') return;
   const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
-  if (k === ' ') { e.preventDefault(); fire(); return; }
+  if (k === ' ') { e.preventDefault(); if (!e.repeat) pullTrigger(); return; }
+  if (/^[1-9]$/.test(k) && WEAPONS[k - 1]) { selectWeapon(WEAPONS[k - 1]); return; }
   if (k === 'r') { reload(); return; }
   if (k === 'c') { recenter(); return; }
   keys.add(k);
 });
+addEventListener('keyup', (e) => { if (e.key === ' ') triggerHeld = false; });
 addEventListener('keyup', (e) => keys.delete(e.key.length === 1 ? e.key.toLowerCase() : e.key));
-addEventListener('blur', () => keys.clear());
+addEventListener('blur', () => { keys.clear(); triggerHeld = false; });
 
 // ---------- enemies ----------
 const TYPES = {
-  drone: { hp: 1, speed: 1.15, size: 1, score: 100, body: 0x2bb3a3, trim: 0xf4f1e8, eye: 0xff3b2f },
-  zip:   { hp: 1, speed: 2.1,  size: 0.75, score: 150, body: 0xffc83d, trim: 0x2b2f3a, eye: 0x2b8cff },
-  brute: { hp: 4, speed: 0.6,  size: 1.6, score: 300, body: 0xd8433a, trim: 0x2b2f3a, eye: 0xffe14d },
+  drone: { hp: 24, speed: 1.15, size: 1, score: 100, body: 0x2bb3a3, trim: 0xf4f1e8, eye: 0xff3b2f },
+  zip:   { hp: 24, speed: 2.1,  size: 0.75, score: 150, body: 0xffc83d, trim: 0x2b2f3a, eye: 0x2b8cff },
+  brute: { hp: 90, speed: 0.6,  size: 1.6, score: 300, body: 0xd8433a, trim: 0x2b2f3a, eye: 0xffe14d },
 };
 function makeEnemyMesh(t) {
   const g = new THREE.Group();
@@ -456,7 +623,7 @@ const setMode = (m) => {
   document.body.classList.toggle('mode-solo', m !== 'tag');
 };
 setMode('solo');
-let score = 0, wave = 1, hp = 100, ammo = MAG, reloading = 0, kills = 0, killsNeeded = 0;
+let score = 0, wave = 1, hp = 100, ammo = weapon.mag, reloading = 0, kills = 0, killsNeeded = 0;
 let spawnT = 0, combo = 0, comboT = 0, recoil = 0, best = 0;
 try { best = +localStorage.getItem('camshooter.best') || 0; } catch { /* storage blocked */ }
 $('best').textContent = best;
@@ -467,20 +634,23 @@ const center = new THREE.Vector2(0, 0);
 function fire() {
   if (state !== 'play') return;
   initAudio();
-  if (reloading > 0) return;
-  if (ammo <= 0) { sfx.empty(); reload(); return; }
+  if (reloading > 0 || switching > 0 || fireCooldown > 0) return;
+  if (ammo <= 0) { sfx.empty(); triggerHeld = false; reload(); return; }
   ammo--;
+  fireCooldown = 60 / weapon.rpm;
   recoil = 1;
-  sfx.shot();
-  buzz(12);
+  sfx.shot(weapon.sound);
+  buzz(weapon.sound === 'sniper' ? 40 : 12);
+  ejectShell();
   flashMesh.visible = true;
-  flashMesh.rotation.z = Math.random() * 3;
+  flashMesh.material.rotation = Math.random() * Math.PI;
+  flashMesh.scale.setScalar((0.11 + Math.random() * 0.05) * (weapon.sound === 'sniper' ? 1.7 : weapon.sound === 'pistol' ? 0.7 : 1));
   const cross = $('cross');
   cross.classList.remove('kick'); void cross.offsetWidth; cross.classList.add('kick');
   setTimeout(() => cross.classList.remove('kick'), 90);
 
   if (mode === 'tag') {
-    tag.shoot();
+    tag.shoot(weapon);
     if (ammo === 0) setTimeout(reload, 250);
     updateHud();
     return;
@@ -510,7 +680,7 @@ function fire() {
 }
 
 function damage(e, point) {
-  e.hp--;
+  e.hp -= weapon.body;
   e.hitT = 0.12;
   sfx.hit();
   burst(point, e.t.body, 3, 2);
@@ -537,8 +707,8 @@ function damage(e, point) {
 }
 
 function reload() {
-  if (reloading > 0 || ammo === MAG || state !== 'play') return;
-  reloading = RELOAD_TIME;
+  if (reloading > 0 || ammo === weapon.mag || state !== 'play') return;
+  reloading = weapon.reload;
   sfx.reload();
   $('ammo').parentElement.classList.add('reload');
   updateHud();
@@ -578,9 +748,10 @@ function updateHud() {
   $('score').textContent = score;
   $('wave').textContent = wave;
   $('ammo').textContent = reloading > 0 ? 'Reloading' : ammo;
-  $('ammo').parentElement.classList.toggle('low', reloading <= 0 && ammo <= 3);
-  $('reloadBtn').classList.toggle('nudge', reloading <= 0 && ammo <= 3);
-  if (reloading <= 0) $('reloadBar').style.width = (ammo / MAG * 100) + '%';
+  $('magSize').textContent = '/ ' + weapon.mag;
+  $('ammo').parentElement.classList.toggle('low', reloading <= 0 && ammo <= Math.ceil(weapon.mag / 5));
+  $('reloadBtn').classList.toggle('nudge', reloading <= 0 && ammo <= Math.ceil(weapon.mag / 5));
+  if (reloading <= 0) $('reloadBar').style.width = (ammo / weapon.mag * 100) + '%';
   if (mode === 'tag') return; // laser tag draws its own health
   const bar = $('hp');
   bar.style.width = hp + '%';
@@ -589,7 +760,7 @@ function updateHud() {
 
 function resetGame() {
   for (const e of [...enemies]) removeEnemy(e);
-  score = 0; wave = 1; hp = 100; ammo = MAG; reloading = 0; kills = 0; killsNeeded = 8;
+  score = 0; wave = 1; hp = 100; ammo = weapon.mag; reloading = 0; kills = 0; killsNeeded = 8;
   spawnT = 1.2; combo = 0; comboT = 0;
   updateHud();
 }
@@ -733,9 +904,9 @@ function tick(ts) {
   // reload timer (both modes)
   if (state === 'play' && reloading > 0) {
     reloading -= dt;
-    $('reloadBar').style.width = ((1 - Math.max(0, reloading) / RELOAD_TIME) * 100) + '%';
+    $('reloadBar').style.width = ((1 - Math.max(0, reloading) / weapon.reload) * 100) + '%';
     if (reloading <= 0) {
-      reloading = 0; ammo = MAG;
+      reloading = 0; ammo = weapon.mag;
       $('ammo').parentElement.classList.remove('reload');
       updateHud();
     }
@@ -744,23 +915,36 @@ function tick(ts) {
   updateDebris(dt);
   if (tracerT > 0) { tracerT -= dt; if (tracerT <= 0) tracer.visible = false; }
 
-  // gun: recoil, sway, bob, reload dip
-  recoil = Math.max(0, recoil - dt * 9);
+  // trigger: automatic guns keep firing while held
+  fireCooldown = Math.max(0, fireCooldown - dt);
+  if (switching > 0) switching = Math.max(0, switching - dt);
+  if (state === 'play' && triggerHeld && weapon.auto && fireCooldown <= 0) fire();
+  updateShells(dt);
+
+  // gun: recoil, sway, bob, reload, weapon swap
+  recoil = Math.max(0, recoil - dt * (weapon.auto ? 14 : 7));
   if (recoil < 0.6) flashMesh.visible = false;
-  const rp = reloading > 0 ? 1 - reloading / RELOAD_TIME : 0; // reload progress 0..1
+  const rp = reloading > 0 ? 1 - reloading / weapon.reload : 0; // reload progress 0..1
   const reloadDip = reloading > 0 ? Math.sin(rp * Math.PI) : 0;
-  // magazine drops out in the first half of the reload and slides back in
-  const magOut = reloading > 0 ? Math.max(0, Math.sin(Math.min(rp / 0.7, 1) * Math.PI)) : 0;
-  magazine.position.y = -0.17 - magOut * 0.5;
-  magazine.visible = magOut < 0.95;
+  const swap = switching > 0 ? Math.sin((switching / 0.45) * Math.PI) : 0;
   const sway = THREE.MathUtils.clamp(aim.lastTurn * 0.03, -0.12, 0.12);
+  const k = weapon.kick;
   gun.position.set(
-    gunRest.x + sway,
-    gunRest.y - reloadDip * 0.25 + Math.sin(time * 2) * 0.008,
-    gunRest.z + recoil * 0.07
+    gunRest.x + sway * 0.3,
+    gunRest.y - reloadDip * 0.06 - swap * 0.25 + Math.sin(time * 2) * 0.002,
+    gunRest.z + recoil * 0.04 * k
   );
-  gun.rotation.x = recoil * 0.25 - reloadDip * 0.6;
-  gun.rotation.z = -sway * 1.2 + reloadDip * 0.4;
+  // kick up on each shot; on reload tilt the gun over to swap the magazine
+  gun.rotation.set(recoil * 0.14 * k + reloadDip * 0.3, gunYaw - sway * 0.4, -sway * 0.5 - reloadDip * 0.65);
+  flashLight.intensity = flashMesh.visible ? 6 : 0;
+  // magazine drops out, then is pushed back in (models that have a separate magazine)
+  const gm = gunModels.get(weapon.id);
+  if (gm?.magazine) {
+    const out = reloading > 0 ? Math.max(0, Math.sin(Math.min(rp / 0.75, 1) * Math.PI)) : 0;
+    gm.magazine.position.copy(gm.magRest);
+    gm.magazine.position.y -= out * 0.35;
+    gm.magazine.visible = out < 0.9;
+  }
 
   if (state === 'play' && mode === 'solo') updateArrows();
   else for (const a of arrowEls) a.style.display = 'none';
@@ -777,6 +961,8 @@ function tick(ts) {
 // Behind the menu, show the room (or camera, once allowed) with a couple of idle drones.
 placeGun();
 resize();
+$('weaponBtn').innerHTML = `<b>${weapon.name}</b><span>${weapon.kind}</span>`;
+updateHud();
 if (!navigator.mediaDevices?.getUserMedia || !window.isSecureContext) { buildRoom(); booted = true; }
 else {
   // Draw something pleasant behind the start card until the camera is allowed.
@@ -805,7 +991,7 @@ const tag = initTag({
     scene.fog = null;
     renderer.setClearColor(0x000000, 0);
     camera.quaternion.identity();
-    ammo = MAG; reloading = 0;
+    ammo = weapon.mag; reloading = 0;
     $('ammo').parentElement.classList.remove('reload');
     $('hud').hidden = false;
     state = 'play';

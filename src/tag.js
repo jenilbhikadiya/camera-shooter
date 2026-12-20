@@ -8,12 +8,10 @@
 
 import { loadVision, detectPeople, COLOURS, colourById, colourDistance } from './vision.js';
 import { hostRoom, joinRoom } from './net.js';
+import { weaponById, minHitGap } from './weapons.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const BODY_DMG = 20;
-const HEAD_DMG = 34;
-const MIN_HIT_GAP = 140; // ms, host-side guard against spam
 
 const ADJ = ['Swift', 'Sly', 'Bold', 'Neon', 'Turbo', 'Silent', 'Rapid', 'Lucky', 'Fierce', 'Sneaky', 'Ice', 'Blaze', 'Ghost', 'Hyper'];
 const NOUN = ['Fox', 'Hawk', 'Wolf', 'Tiger', 'Viper', 'Cobra', 'Shark', 'Panda', 'Raven', 'Lynx', 'Bolt', 'Ninja', 'Comet', 'Yeti'];
@@ -146,7 +144,7 @@ export function initTag(api) {
   function hostOnMessage(from, msg) {
     if (!msg || typeof msg !== 'object') return;
     if (msg.t === 'join') hostAddPlayer(from, msg.name, msg.colour);
-    else if (msg.t === 'hit') hostHit(from, msg.to, !!msg.head);
+    else if (msg.t === 'hit') hostHit(from, msg.to, !!msg.head, msg.w);
   }
   function hostOnLeave(id) {
     const p = hp.players.get(id);
@@ -157,16 +155,17 @@ export function initTag(api) {
     hostCheckWin();
     hostSync();
   }
-  function hostHit(from, to, head) {
+  function hostHit(from, to, head, weaponId) {
+    const w = weaponById(weaponId);
     if (hp.phase !== 'play' || Date.now() < hp.startAt) return;
     const a = hp.players.get(from), b = hp.players.get(to);
     if (!a || !b || a === b || !a.alive || !b.alive) return;
     const now = Date.now();
-    if (now - (hp.lastHit.get(from) || 0) < MIN_HIT_GAP) return;
+    if (now - (hp.lastHit.get(from) || 0) < minHitGap(w)) return;
     hp.lastHit.set(from, now);
-    const dmg = head ? HEAD_DMG : BODY_DMG;
+    const dmg = head ? w.head : w.body;
     b.hp = Math.max(0, b.hp - dmg);
-    const ev = { t: 'event', kind: 'hit', from, to, dmg, head, out: b.hp === 0 };
+    const ev = { t: 'event', kind: 'hit', from, to, dmg, head, w: w.id, out: b.hp === 0 };
     if (b.hp === 0) { b.alive = false; a.kills++; }
     net.broadcast(ev);
     onEvent(ev);
@@ -223,7 +222,7 @@ export function initTag(api) {
       api.flash();
       api.sfx.hurt();
       api.buzz(ev.out ? [100, 60, 200] : [60, 40, 60]);
-      api.toast(ev.out ? `${nameOf(ev.from)} got you!` : `Hit by ${nameOf(ev.from)}${ev.head ? ' (headshot)' : ''}`);
+      api.toast(ev.out ? `${nameOf(ev.from)} got you with the ${weaponById(ev.w).name}!` : `Hit by ${nameOf(ev.from)}${ev.head ? ' (headshot)' : ''}`);
     } else if (ev.from === myId) {
       api.hitmark();
       api.sfx.hit();
@@ -331,15 +330,15 @@ export function initTag(api) {
   }
 
   // Called by the game when the player fires (ammo and gun effects are handled there).
-  function shoot() {
+  function shoot(w) {
     const me = room.players.find((p) => p.id === myId);
     if (!me?.alive || room.phase !== 'play') return;
     const t = targetAtCrosshair();
     if (!t) return;
     const who = t.person.who;
     if (!who) { api.toast('Get their top in view'); return; }
-    if (isHost) hostHit(myId, who.id, t.head);
-    else net.send({ t: 'hit', to: who.id, head: t.head });
+    if (isHost) hostHit(myId, who.id, t.head, w.id);
+    else net.send({ t: 'hit', to: who.id, head: t.head, w: w.id });
   }
 
   // ---------- per-frame: detect & draw ----------

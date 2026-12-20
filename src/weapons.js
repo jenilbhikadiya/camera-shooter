@@ -1,0 +1,41 @@
+// The guns. Shared by the game (feel, ammo, models) and by the laser tag host
+// (damage), so every phone in a room agrees on what each gun does.
+//
+// Models are CC0 (public domain), see assets/guns/CREDITS.md.
+//   file      model in assets/guns/
+//   rotY      turns the model so its barrel points away from you (-Z)
+//   length    real length in metres the model is scaled to
+//   muzzleY   barrel height as a fraction of the model's height (for the flash)
+//   view      where it is held: [x, y, z, yaw] for portrait (p) and landscape (l)
+
+export const WEAPONS = [
+  {
+    id: 'm4a1', name: 'M4A1', kind: 'Assault rifle', file: 'm4a1.glb',
+    auto: true, rpm: 650, mag: 30, reload: 1.9, body: 12, head: 26,
+    kick: 0.45, sound: 'rifle', length: 0.84, rotY: 0, muzzleY: 0.74,
+    hide: ['Foregrip', 'OpticMount', 'Suppressor', 'SpareMagazine'], magNode: 'Magazine',
+    view: { p: [0.1, -0.19, -0.46, 0.3], l: [0.19, -0.15, -0.42, 0.36] },
+  },
+  {
+    id: 'ak74', name: 'AK-74', kind: 'Assault rifle', file: 'ak74.glb',
+    auto: true, rpm: 560, mag: 30, reload: 2.1, body: 14, head: 30,
+    kick: 0.65, sound: 'ak', length: 0.88, rotY: Math.PI / 2, muzzleY: 0.8,
+    view: { p: [0.1, -0.19, -0.47, 0.3], l: [0.19, -0.15, -0.43, 0.36] },
+  },
+  {
+    id: 'awm', name: 'AWM', kind: 'Sniper rifle', file: 'awm.glb',
+    auto: false, rpm: 45, mag: 5, reload: 2.6, body: 55, head: 100,
+    kick: 1.2, sound: 'sniper', length: 1.15, rotY: Math.PI / 2, muzzleY: 0.72,
+    view: { p: [0.11, -0.2, -0.55, 0.28], l: [0.2, -0.16, -0.5, 0.34] },
+  },
+  {
+    id: 'p226', name: 'P226', kind: 'Pistol', file: 'p226.glb',
+    auto: false, rpm: 400, mag: 15, reload: 1.1, body: 15, head: 34,
+    kick: 0.7, sound: 'pistol', length: 0.2, rotY: Math.PI / 2, muzzleY: 0.85,
+    view: { p: [0.055, -0.1, -0.42, 0.08], l: [0.1, -0.085, -0.38, 0.1] },
+  },
+];
+
+export const weaponById = (id) => WEAPONS.find((w) => w.id === id) || WEAPONS[0];
+/** Shortest gap between two hits the host accepts from one player with this gun. */
+export const minHitGap = (w) => Math.round((60000 / w.rpm) * 0.7);
