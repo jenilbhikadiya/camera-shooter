@@ -51,6 +51,8 @@ npm run android    # same for Android Studio
 
 After changing anything in `src/` or `index.html`, run `npm run cap:sync` to copy it into both apps.
 
+The apps open in **landscape**. Players can switch to portrait in **Settings** on the start screen (remembered on the phone). This uses `@capacitor/screen-orientation`; Android starts as `sensorLandscape`, and iOS lists landscape first, has `UIRequiresFullScreen` so iPads can lock too, and forwards the lock in `AppDelegate.swift`. On the web the page follows the phone unless a player picks an orientation in Settings.
+
 ## Files
 
 | Path | What it is |
@@ -62,6 +64,7 @@ After changing anything in `src/` or `index.html`, run `npm run cap:sync` to cop
 | `assets/sounds/` | CC0 recorded gunshots and reload sounds, with credits. |
 | `src/tag.js` | Laser tag: lobby, host-side health and hits, targeting, on-screen player tags. |
 | `src/vision.js` | Person detection (MediaPipe pose) and shirt-colour matching. |
+| `src/orientation.js` | Landscape / portrait setting (native lock in the apps, a turn-your-phone hint on the web). |
 | `src/net.js` | Rooms over WebRTC with PeerJS. |
 | `src/style.css` | HUD and menu styles. |
 | `capacitor.config.json` | App id and name for the native builds. |
