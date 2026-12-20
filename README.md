@@ -5,7 +5,16 @@ Laser tag through your phone camera. Everyone opens the game on their phone, joi
 ## Laser tag (multiplayer)
 
 - **Body tracking:** each phone finds people in its camera feed with MediaPipe's pose model and draws brackets, the player's name and their health bar over them.
-- **Hits:** body shot 20 damage, headshot 34. At 0 health you're out and spectate; last player standing wins the round. Every phone shows everyone's health live.
+- **Guns:** four realistic guns, tap the gun name in the bottom bar (or press 1 to 4) to switch. Hold Fire for automatic fire on the rifles.
+
+  | Gun | Type | Fire | Magazine | Body / head damage |
+  | --- | --- | --- | --- | --- |
+  | M4A1 | Assault rifle | Automatic, 650 rpm | 30 | 12 / 26 |
+  | AK-74 | Assault rifle | Automatic, 560 rpm | 30 | 14 / 30 |
+  | AWM | Sniper rifle | Bolt action | 5 | 55 / 100 |
+  | P226 | Pistol | Semi-automatic | 15 | 15 / 34 |
+
+- **Hits:** damage depends on the gun (above); a headshot does more. At 0 health you're out and spectate; last player standing wins the round. Every phone shows everyone's health live.
 - **Rooms:** one phone taps *Create room* and gets a code; the others type it and *Join*. Phones connect directly over WebRTC (PeerJS), with the creating phone acting as host. No server of your own is needed.
 - **Who did I hit?** With one opponent left, it's them. With more, each player picks the colour of their top when joining, and the phone matches the colour it sees on the person's torso. Wear clearly different colours for 3+ players.
 - **Needs:** camera permission and internet (the body-tracking model and matchmaking load online). Phones on the same Wi-Fi connect most reliably.
@@ -48,6 +57,8 @@ After changing anything in `src/` or `index.html`, run `npm run cap:sync` to cop
 | --- | --- |
 | `index.html` | Page, HUD and menus. An import map loads three.js, MediaPipe and PeerJS from a CDN when served without a build. |
 | `src/main.js` | Shared game shell: camera feed, gun, sound, solo drone mode. |
+| `src/weapons.js` | The guns: damage, fire rate, magazine, reload time and how each model is held. |
+| `assets/guns/` | CC0 gun models and their credits. |
 | `src/tag.js` | Laser tag: lobby, host-side health and hits, targeting, on-screen player tags. |
 | `src/vision.js` | Person detection (MediaPipe pose) and shirt-colour matching. |
 | `src/net.js` | Rooms over WebRTC with PeerJS. |
