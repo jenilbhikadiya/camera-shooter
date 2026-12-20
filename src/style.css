@@ -187,3 +187,19 @@ input:focus-visible { outline: 3px solid #ffd23f; outline-offset: 1px; }
 body.dead #cam { filter: grayscale(1) brightness(.7); }
 #cross.lock i { background: #ff3b2f; }
 .ammo.reload > span { display: none; }
+
+/* reload ring around the crosshair */
+#rring { position: absolute; left: 50%; top: 50%; width: 92px; height: 92px; margin: -46px 0 0 -46px; opacity: 0; transform: scale(.8); transition: opacity .15s, transform .15s; }
+#rring.on { opacity: 1; transform: none; }
+#rring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+#rring circle { fill: none; stroke-width: 6; }
+#rring .bg { stroke: rgba(0, 0, 0, .35); }
+#rring .fg { stroke: #ffd23f; stroke-linecap: round; stroke-dasharray: 276.46; stroke-dashoffset: 276.46; filter: drop-shadow(0 0 4px #ffd23f88); }
+#rring span { position: absolute; left: 50%; top: 100%; transform: translateX(-50%); margin-top: 6px; white-space: nowrap;
+  font-size: 14px; font-weight: 700; color: #ffd23f; text-shadow: 0 2px 6px #000c; }
+#rring.done .fg { stroke: #3ee08f; filter: drop-shadow(0 0 6px #3ee08f); }
+#rring.done span { color: #3ee08f; }
+.ammo.pop b { animation: pop .35s ease-out; }
+@keyframes pop { 0% { transform: scale(1.6); color: #3ee08f; } 100% { transform: none; } }
+.ammo b { display: inline-block; }
+@media (prefers-reduced-motion: reduce) { .ammo.pop b { animation: none; } #rring { transition: none; } }

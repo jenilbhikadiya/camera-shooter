@@ -59,6 +59,7 @@ After changing anything in `src/` or `index.html`, run `npm run cap:sync` to cop
 | `src/main.js` | Shared game shell: camera feed, gun, sound, solo drone mode. |
 | `src/weapons.js` | The guns: damage, fire rate, magazine, reload time and how each model is held. |
 | `assets/guns/` | CC0 gun models and their credits. |
+| `assets/sounds/` | CC0 recorded gunshots and reload sounds, with credits. |
 | `src/tag.js` | Laser tag: lobby, host-side health and hits, targeting, on-screen player tags. |
 | `src/vision.js` | Person detection (MediaPipe pose) and shirt-colour matching. |
 | `src/net.js` | Rooms over WebRTC with PeerJS. |
