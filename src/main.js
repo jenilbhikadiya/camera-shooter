@@ -1565,6 +1565,31 @@ function updatePreview(dt, time) {
 renderLoadout();
 renderLevel();
 
+// ---------- installable web app ----------
+// On the web (not inside the iOS/Android app), cache the game for fast repeat visits
+// and offer an "Install app" button where the browser supports it.
+if ('serviceWorker' in navigator && !window.Capacitor?.isNativePlatform?.() && window.isSecureContext && !import.meta.env?.DEV) {
+  addEventListener('load', () => {
+    const swPath = '../sw.js'; // a variable, so the bundler leaves it alone: sw.js sits next to index.html in both layouts
+    navigator.serviceWorker.register(new URL(swPath, import.meta.url), { scope: './' })
+      .catch((e) => console.warn('Offline cache not available:', e));
+  });
+}
+let installPrompt = null;
+addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  installPrompt = e;
+  $('installBtn').hidden = false;
+});
+$('installBtn').addEventListener('click', async () => {
+  if (!installPrompt) return;
+  installPrompt.prompt();
+  const { outcome } = await installPrompt.userChoice.catch(() => ({}));
+  if (outcome === 'accepted') $('installBtn').hidden = true;
+  installPrompt = null;
+});
+addEventListener('appinstalled', () => { $('installBtn').hidden = true; toast('Installed. Open it from your home screen.'); });
+
 // ---------- settings ----------
 function renderOrientation() {
   const cur = getOrientation();
