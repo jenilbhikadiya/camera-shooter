@@ -746,6 +746,13 @@ function removePickup(p) {
 function collect(p) {
   removePickup(p);
   burst(p.mesh.position, p.t.mark, 14, 4);
+  {
+    const q = tmpV.copy(p.mesh.position).project(camera);
+    const px = (q.x + 1) / 2 * innerWidth, py = (1 - q.y) / 2 * innerHeight;
+    const col = '#' + new THREE.Color(p.t.mark).getHexString();
+    fxRing(px, py, col, 1.4);
+    sparkle(px, py, col);
+  }
   if (p.kind === 'med') hp = Math.min(100, hp + 30);
   if (p.kind === 'power') powerT = 10;
   if (p.kind === 'slow') slowT = 7;
@@ -924,11 +931,17 @@ function damage(e, point, head = false) {
     buzz(30);
     burst(e.mesh.position, e.t.body, 18 * e.t.size, 5);
     burst(e.mesh.position, e.t.trim, 8 * e.t.size, 4);
+    const ex = (sp.x + 1) / 2 * innerWidth, ey = (1 - sp.y) / 2 * innerHeight;
+    fxPop(`+${e.t.score * mult}`, ex, ey, mult > 1 ? 'score big' : 'score');
+    fxRing(ex, ey, '#' + new THREE.Color(e.t.eye).getHexString(), e.t.size);
+    fxShake(e.type === 'boss' ? 3 : e.type === 'brute' ? 1.6 : 0.7);
+    if (e.type === 'boss') confetti(120);
     dropPickup(e.mesh.position, e.type);
     removeEnemy(e);
     const c = $('combo');
     c.textContent = mult > 1 ? `Combo x${mult}` : '';
     c.classList.toggle('on', mult > 1);
+    if (mult > 1) { c.classList.remove('bump'); void c.offsetWidth; c.classList.add('bump'); }
     if (kills >= killsNeeded) nextWave();
   }
   updateHud();
@@ -980,6 +993,7 @@ function hurt(amount) {
   const f = $('flash');
   f.classList.add('hit');
   setTimeout(() => f.classList.remove('hit'), 60);
+  fxShake(amount >= 30 ? 3 : 2);
   updateHud();
   if (hp <= 0) gameOver();
 }
@@ -1040,7 +1054,7 @@ function gameOver() {
   const runs = saveRun();
   $('topRuns').innerHTML = runs.list.map((r, i) =>
     `<li${i === runs.mine ? ' class="me"' : ''}><span>${i + 1}</span><b>${r.score}</b><small>Wave ${r.wave} · ${r.gun}</small></li>`).join('');
-  if (score > best && best > 0) callout('New best!', `${score} points`);
+  if (score > best && best > 0) { callout('New best!', `${score} points`); confetti(140); }
   if (score > best) {
     best = score;
     try { localStorage.setItem('camshooter.best', best); } catch { /* storage blocked */ }
@@ -1276,6 +1290,64 @@ function feedLine(killer, gunName, victim, head, mine) {
   setTimeout(() => d.classList.add('gone'), 4000);
   setTimeout(() => d.remove(), 4500);
 }
+// ---------- juicy little effects (DOM, cheap) ----------
+const easeOutBack = (t) => 1 + 2.7 * Math.pow(t - 1, 3) + 1.7 * Math.pow(t - 1, 2);
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+function fxPop(text, x, y, cls = '') {
+  const b = document.createElement('b');
+  b.className = 'pop ' + cls;
+  b.textContent = text;
+  b.style.left = x + 'px'; b.style.top = y + 'px';
+  $('fx').append(b);
+  setTimeout(() => b.remove(), 1100);
+}
+function fxRing(x, y, color, size = 1) {
+  const r = document.createElement('i');
+  r.className = 'ring';
+  r.style.left = x + 'px'; r.style.top = y + 'px';
+  r.style.setProperty('--c', color);
+  r.style.setProperty('--s', size);
+  $('fx').append(r);
+  setTimeout(() => r.remove(), 650);
+}
+function fxShake(strength = 1) {
+  if (reduceMotion) return;
+  const b = document.body;
+  b.style.setProperty('--shake', (strength * 4) + 'px');
+  b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake');
+}
+function sparkle(x, y, color) {
+  for (let i = 0; i < 12; i++) {
+    const s = document.createElement('i');
+    s.className = 'spark';
+    const a = (i / 12) * Math.PI * 2 + Math.random() * 0.4, d = 50 + Math.random() * 50;
+    s.style.left = x + 'px'; s.style.top = y + 'px';
+    s.style.setProperty('--dx', Math.cos(a) * d + 'px');
+    s.style.setProperty('--dy', Math.sin(a) * d + 'px');
+    s.style.setProperty('--c', color);
+    $('fx').append(s);
+    setTimeout(() => s.remove(), 700);
+  }
+}
+const CONFETTI = ['#ff4d2e', '#ffd23f', '#3ee08f', '#3fd8ff', '#ff5fa2', '#ffffff'];
+function confetti(n = 100) {
+  if (reduceMotion) return;
+  const box = $('confetti');
+  for (let i = 0; i < n; i++) {
+    const c = document.createElement('i');
+    c.style.left = (Math.random() * 100) + '%';
+    c.style.background = CONFETTI[i % CONFETTI.length];
+    c.style.setProperty('--dx', ((Math.random() - 0.5) * 200) + 'px');
+    c.style.setProperty('--r', ((Math.random() - 0.5) * 1440) + 'deg');
+    c.style.animationDelay = (Math.random() * 0.5) + 's';
+    c.style.animationDuration = (1.6 + Math.random() * 1.2) + 's';
+    c.style.width = (6 + Math.random() * 6) + 'px';
+    c.style.height = (8 + Math.random() * 8) + 'px';
+    box.append(c);
+    setTimeout(() => c.remove(), 3400);
+  }
+}
+
 const feedback = {
   /** X hit marker at the crosshair plus a floating damage number. */
   hit(kind, dmg, x = innerWidth / 2, y = innerHeight / 2) {
@@ -1402,7 +1474,7 @@ function tick(ts) {
     for (const e of [...enemies]) {
       e.age += dt;
       const m = e.mesh;
-      m.scale.setScalar(Math.min(1, e.age * 2.5));
+      m.scale.setScalar(easeOutBack(Math.min(1, e.age * 2.2))); // warp in with a little overshoot
       toCam.copy(camera.position).sub(m.position);
       const dist = toCam.length();
       toCam.normalize();
@@ -1570,6 +1642,7 @@ function awardXp(amount) {
   const r = progress.add(amount);
   renderLevel();
   const up = r.after.level > r.before.level;
+  if (up) setTimeout(() => confetti(160), 400);
   const pct = (r.after.into / r.after.need) * 100;
   return `<div class="xpgain${up ? ' up' : ''}"><div class="xprow"><b>+${r.gained} XP</b><span>Level ${r.after.level}</span></div>`
     + `<div class="bar"><i style="width:${pct}%"></i></div>`
@@ -1581,7 +1654,7 @@ function challenge(id, n = 1) {
   for (const c of daily.bump(id, n)) {
     progress.add(REWARD);
     renderLevel();
-    setTimeout(() => callout('Challenge complete', `${c.text} · +${REWARD} XP`), 900);
+    setTimeout(() => { callout('Challenge complete', `${c.text} · +${REWARD} XP`); confetti(70); }, 900);
   }
   renderDailyBadge();
 }
@@ -1770,7 +1843,12 @@ const tag = initTag({
   hitmark(dmg = 0, head = false, out = false) {
     feedback.hit(out ? 'kill' : head ? 'head' : 'hit', dmg);
     if (head) challenge('heads');
-    if (out) challenge('tagkills');
+    if (out) {
+      challenge('tagkills');
+      fxPop('TAGGED!', innerWidth / 2, innerHeight / 2 - 40, 'score big');
+      fxRing(innerWidth / 2, innerHeight / 2, '#ff4d2e', 2);
+      fxShake(1.2);
+    }
   },
   challenge,
   setLowHealth,

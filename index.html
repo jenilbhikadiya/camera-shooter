@@ -53,6 +53,7 @@
     <div id="hitx"><i></i><i></i><i></i><i></i></div>
     <div id="dmgs"></div>
     <div id="dmgdir"></div>
+    <div id="fx"></div>
     <div id="bossbar" class="solo" hidden><span>Mothership</span><div class="bar"><i id="bossfill"></i></div></div>
     <div id="rring" aria-hidden="true">
       <svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" class="bg"/><circle id="rarc" cx="50" cy="50" r="44" class="fg"/></svg>
@@ -71,6 +72,7 @@
   </div>
 
   <div id="tips" hidden></div>
+  <div id="confetti" aria-hidden="true"></div>
 
   <section id="menu" class="panel menu">
     <div class="menu-wrap">
@@ -88,7 +90,7 @@
         <p id="note" class="note"></p>
         <div class="lvl" aria-label="Your level">
           <b>Level <span id="lvlNum">1</span></b>
-          <div class="bar"><i id="lvlBar"></i></div>
+          <div class="bar"><i id="lvlBar" style="width:0"></i></div>
           <span id="lvlXp">0 / 300 XP</span>
         </div>
         <p class="best">Best solo score <b id="best">0</b></p>
