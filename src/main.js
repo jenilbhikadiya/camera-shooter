@@ -4,6 +4,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { initTag } from './tag.js';
 import { WEAPONS, weaponById } from './weapons.js';
 import { CHOICES, getOrientation, setOrientation } from './orientation.js';
+import { settings, CROSS_COLOURS } from './settings.js';
 
 // ---------------------------------------------------------------------------
 // Camera shooter: an AR arcade shooter.
@@ -238,7 +239,7 @@ const AIM_DIST = 8; // metres: the barrel converges on the crosshair at this ran
 gun.rotation.order = 'YXZ';
 function placeGun() {
   const v = weapon.view[innerWidth < innerHeight ? 'p' : 'l'];
-  gunRest.set(v[0], v[1], v[2]);
+  gunRest.set(settings.get('lefty') ? -v[0] : v[0], v[1], v[2]); // left-handed holds it on the left
   // Point the barrel line (which runs through the muzzle, above the gun's
   // centre) straight at the crosshair, which sits on the camera's centre line.
   const muzzleY = gunModels.get(weapon.id)?.muzzle.y ?? 0.02;
@@ -321,6 +322,8 @@ function buildRoom() {
 let actx = null;
 let noiseBuf = null;
 let master = null;
+let volumeNode = null;
+settings.onChange((k, v) => { if (k === 'volume' && volumeNode) volumeNode.gain.value = v; });
 const SAMPLES = ['ak47_shot_1', 'ak47_shot_2', 'pistol_shot_1', 'sniper_shot', 'mag_out', 'mag_in', 'bolt', 'pistol_slide', 'dry_fire', 'hitmarker'];
 const buffers = new Map();
 function initAudio() {
@@ -331,7 +334,9 @@ function initAudio() {
       // a gentle limiter so rapid fire doesn't clip
       master = actx.createDynamicsCompressor();
       master.threshold.value = -10; master.ratio.value = 8; master.attack.value = 0.002; master.release.value = 0.15;
-      master.connect(actx.destination);
+      volumeNode = actx.createGain();
+      volumeNode.gain.value = settings.get('volume');
+      master.connect(volumeNode).connect(actx.destination);
     }
     if (!noiseBuf) {
       noiseBuf = actx.createBuffer(1, actx.sampleRate * 0.6, actx.sampleRate);
@@ -423,7 +428,7 @@ const sfx = {
   swap() { sample('bolt', { vol: 0.5, rate: 1.3 }) || tone(500, 700, 0.06, 'square', 0.07); },
   wave() { tone(440, 880, 0.25, 'triangle', 0.15); },
 };
-const buzz = (ms) => { try { navigator.vibrate?.(ms); } catch { /* not supported */ } };
+const buzz = (ms) => { if (!settings.get('vibrate')) return; try { navigator.vibrate?.(ms); } catch { /* not supported */ } };
 
 // ---------- camera feed ----------
 const video = $('cam');
@@ -1282,7 +1287,23 @@ $('orientChoices').addEventListener('click', async (e) => {
   await setOrientation(b.dataset.o);
   renderOrientation();
 });
-$('settingsBtn').addEventListener('click', () => { renderOrientation(); $('menu').hidden = true; $('settings').hidden = false; });
+function renderSettings() {
+  $('volume').value = settings.get('volume');
+  $('vibrate').checked = settings.get('vibrate');
+  $('lefty').checked = settings.get('lefty');
+  const cur = settings.get('cross');
+  $('crossChoices').innerHTML = Object.entries(CROSS_COLOURS).map(([id, c]) =>
+    `<button type="button" role="radio" aria-label="${id}" data-c="${id}" aria-checked="${id === cur}" style="background:${c}"></button>`).join('');
+}
+$('volume').addEventListener('input', (e) => settings.set('volume', +e.target.value));
+$('volume').addEventListener('change', () => { initAudio(); sample('hitmarker', { vol: 0.8 }); });
+$('vibrate').addEventListener('change', (e) => { settings.set('vibrate', e.target.checked); buzz(30); });
+$('lefty').addEventListener('change', (e) => { settings.set('lefty', e.target.checked); placeGun(); });
+$('crossChoices').addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (b) { settings.set('cross', b.dataset.c); renderSettings(); }
+});
+$('settingsBtn').addEventListener('click', () => { renderOrientation(); renderSettings(); $('menu').hidden = true; $('settings').hidden = false; });
 $('settingsBack').addEventListener('click', () => { $('settings').hidden = true; $('menu').hidden = false; });
 $('howBtn').addEventListener('click', () => { $('menu').hidden = true; $('howto').hidden = false; });
 $('howBack').addEventListener('click', () => { $('howto').hidden = true; $('menu').hidden = false; });
