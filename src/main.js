@@ -263,6 +263,7 @@ function selectWeapon(w) {
   showGun();
   $('weaponBtn').innerHTML = `<b>${w.name}</b><span>${w.kind}</span>`;
   updateHud();
+  renderLoadout();
 }
 
 // ---------- practice room (used when there is no camera feed) ----------
@@ -1088,6 +1089,7 @@ function tick(ts) {
   const shake = rl.shake;
   gunCam.position.set((Math.random() - 0.5) * shake * 0.004, (Math.random() - 0.5) * shake * 0.004, 0);
 
+  if (!$('menu').hidden) updatePreview(dt, time);
   if (state === 'play' && mode === 'solo') updateArrows();
   else for (const a of arrowEls) a.style.display = 'none';
 
@@ -1104,6 +1106,74 @@ function tick(ts) {
 placeGun();
 resize();
 
+// ---------- loadout on the start screen ----------
+// A slowly turning 3D view of the chosen gun with its stats.
+const pvCanvas = $('preview');
+const pvRenderer = new THREE.WebGLRenderer({ canvas: pvCanvas, antialias: true, alpha: true });
+pvRenderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+const pvScene = new THREE.Scene();
+pvScene.environment = new THREE.PMREMGenerator(pvRenderer).fromScene(new RoomEnvironment(), 0.04).texture;
+pvScene.environmentIntensity = 0.8;
+pvScene.add(new THREE.HemisphereLight(0xffffff, 0x302a28, 1.2));
+const pvKey = new THREE.DirectionalLight(0xffffff, 2.2);
+pvKey.position.set(1, 2, 2);
+pvScene.add(pvKey);
+const pvRim = new THREE.DirectionalLight(0xff6a3d, 2.5);
+pvRim.position.set(-2, 1, -2);
+pvScene.add(pvRim);
+const pvCam = new THREE.PerspectiveCamera(28, 2, 0.01, 20);
+let pvModel = null, pvId = null, pvSpin = 0;
+const STAT_DEFS = [
+  ['Damage', (w) => w.body / 55, (w) => w.body],
+  ['Headshot', (w) => w.head / 100, (w) => w.head],
+  ['Fire rate', (w) => w.rpm / 650, (w) => w.rpm],
+  ['Magazine', (w) => w.mag / 30, (w) => w.mag],
+  ['Reload', (w) => 1.1 / w.reload, (w) => w.reload.toFixed(1) + 's'],
+];
+function renderLoadout() {
+  $('gunName').textContent = weapon.name;
+  $('gunKind').textContent = weapon.kind + (weapon.auto ? ' · automatic' : '');
+  $('gunStats').innerHTML = STAT_DEFS.map(([label, f, v]) =>
+    `<div class="stat-row"><span>${label}</span><div class="track"><i style="width:${Math.round(Math.min(1, f(weapon)) * 100)}%"></i></div><b>${v(weapon)}</b></div>`).join('');
+}
+function cycleWeapon(step) {
+  initAudio();
+  selectWeapon(WEAPONS[(WEAPONS.indexOf(weapon) + step + WEAPONS.length) % WEAPONS.length]);
+  pvSpin = 1;
+  renderLoadout();
+}
+$('prevGun').addEventListener('click', () => cycleWeapon(-1));
+$('nextGun').addEventListener('click', () => cycleWeapon(1));
+function updatePreview(dt, time) {
+  const w = pvCanvas.clientWidth, h = pvCanvas.clientHeight;
+  if (!w || !h) return;
+  if (pvCanvas.width !== Math.round(w * pvRenderer.getPixelRatio())) {
+    pvRenderer.setSize(w, h, false);
+    pvCam.aspect = w / h;
+    pvCam.updateProjectionMatrix();
+    pvId = null;
+  }
+  const gm = gunModels.get(weapon.id);
+  if (gm && pvId !== weapon.id) {
+    if (pvModel) pvScene.remove(pvModel);
+    pvModel = gm.root.clone(true);
+    pvModel.traverse((o) => { if (o.name === weapon.magNode) { o.visible = true; } });
+    pvScene.add(pvModel);
+    pvId = weapon.id;
+    // fit the whole gun in view, side on
+    const len = weapon.length;
+    const dist = (len * 0.62) / Math.tan((pvCam.fov * D2R) / 2) / Math.min(pvCam.aspect, 2.4) * 0.8;
+    pvCam.position.set(0, len * 0.08, dist);
+    pvCam.lookAt(0, 0, 0);
+  }
+  if (!pvModel) return;
+  pvSpin = Math.max(0, pvSpin - dt * 1.5);
+  pvModel.rotation.y = -Math.PI / 2 + Math.sin(time * 0.6) * 0.32 + pvSpin * pvSpin * Math.PI * 2;
+  pvModel.rotation.z = Math.sin(time * 0.9) * 0.03;
+  pvRenderer.render(pvScene, pvCam);
+}
+renderLoadout();
+
 // ---------- settings ----------
 function renderOrientation() {
   const cur = getOrientation();
@@ -1118,6 +1188,8 @@ $('orientChoices').addEventListener('click', async (e) => {
 });
 $('settingsBtn').addEventListener('click', () => { renderOrientation(); $('menu').hidden = true; $('settings').hidden = false; });
 $('settingsBack').addEventListener('click', () => { $('settings').hidden = true; $('menu').hidden = false; });
+$('howBtn').addEventListener('click', () => { $('menu').hidden = true; $('howto').hidden = false; });
+$('howBack').addEventListener('click', () => { $('howto').hidden = true; $('menu').hidden = false; });
 setOrientation(getOrientation());
 document.addEventListener('orientationpref', renderOrientation);
 $('weaponBtn').innerHTML = `<b>${weapon.name}</b><span>${weapon.kind}</span>`;

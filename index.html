@@ -5,6 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <meta name="theme-color" content="#0d0f14">
   <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Shooter">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" type="image/png" href="./icons/icon-192.png">
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
   <title>Camera shooter</title>
   <meta name="claude:search" content="An augmented reality shooter game where your phone camera shows your real room and blocky drones fly in around you. Move the phone or drag to aim with the crosshair, tap to fire the blocky gun, and survive the waves. Like a first-person arcade shooter mixed with AR, with a 3D practice room when no camera is available.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -50,20 +56,44 @@
     </div>
   </div>
 
-  <section id="menu" class="panel">
+  <section id="menu" class="panel menu">
+    <div class="menu-wrap">
+      <div class="menu-main">
+        <h1 class="title">Camera Shooter</h1>
+        <p class="lead">Real laser tag through your phone camera. Join a room with friends, point at them, pull the trigger.</p>
+        <button id="tagBtn" class="big">Play laser tag</button>
+        <button id="start" class="alt">Solo practice vs drones</button>
+        <div class="menu-row">
+          <button id="howBtn" class="small">How to play</button>
+          <button id="settingsBtn" class="small">Settings</button>
+        </div>
+        <p id="note" class="note"></p>
+        <p class="best">Best solo score <b id="best">0</b></p>
+      </div>
+      <div class="loadout" aria-label="Your gun">
+        <canvas id="preview" aria-hidden="true"></canvas>
+        <div class="gunhead">
+          <button id="prevGun" class="arrow" aria-label="Previous gun">&lsaquo;</button>
+          <div><b id="gunName">M4A1</b><span id="gunKind">Assault rifle</span></div>
+          <button id="nextGun" class="arrow" aria-label="Next gun">&rsaquo;</button>
+        </div>
+        <div id="gunStats" class="stats"></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="howto" class="panel" hidden>
     <div class="card">
-      <h1>Camera shooter</h1>
-      <p class="lead">Laser tag through your phone camera. Everyone opens this page, joins one room, and shoots each other for real.</p>
+      <h1>How to play</h1>
       <ul class="how">
-        <li><b>Aim</b> point your phone at a player</li>
-        <li><b>Shoot</b> tap or hold Fire, tap the gun name to switch guns</li>
-        <li><b>Win</b> headshots hit harder, last one standing wins</li>
+        <li><b>Room</b> one phone creates a room, friends join with its 4-letter code</li>
+        <li><b>Aim</b> point your phone so the crosshair is on a player</li>
+        <li><b>Shoot</b> tap anywhere or hold Fire. Rifles fire while you hold</li>
+        <li><b>Guns</b> tap the gun name in the game to switch, or pick one here first</li>
+        <li><b>Damage</b> headshots hit much harder. At 0 health you're out</li>
+        <li><b>Tops</b> with 3 or more players, wear different coloured tops so phones can tell you apart</li>
       </ul>
-      <button id="tagBtn" class="big">Laser tag with friends</button>
-      <button id="start" class="alt">Solo practice vs drones</button>
-      <button id="settingsBtn" class="link">Settings</button>
-      <p id="note" class="note"></p>
-      <p class="best">Best score <b id="best">0</b></p>
+      <button id="howBack" class="big">Got it</button>
     </div>
   </section>
 
