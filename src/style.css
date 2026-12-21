@@ -481,3 +481,11 @@ body.dead #respawn.on { display: grid; }
 .daily li.done .bar i { background: #3ee08f; }
 .menu-row .small { padding-inline: 8px; white-space: nowrap; font-size: 15px; }
 #settings .setrow + .label, #settings .note + .label { margin-top: 14px; }
+
+/* boss health */
+#bossbar { position: absolute; top: calc(70px + var(--safe-t)); left: 50%; transform: translateX(-50%); width: min(420px, 70vw); text-align: center; }
+#bossbar[hidden] { display: none !important; }
+#bossbar span { font-size: 13px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: #ff8ae6; text-shadow: 0 1px 4px #000; }
+#bossbar .bar { height: 10px; margin-top: 4px; background: #0008; box-shadow: 0 0 0 1px #ff2bd655; }
+#bossbar .bar i { background: linear-gradient(90deg, #ff2bd6, #ff7a5c); }
+body.boss #callout { top: 34%; }
