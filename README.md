@@ -21,7 +21,9 @@ Laser tag through your phone camera. Everyone opens the game on their phone, joi
 
 ## Solo practice vs drones
 
-Blocky drones fly into your room in waves; move the phone (gyroscope) or drag to aim, tap to shoot, red edge arrows show drones behind you. On a computer, or with no camera, you play in a 3D practice room with mouse aim (Space shoots, R reloads, C recenters).
+Blocky drones fly into your room in waves; move the phone (gyroscope) or drag to aim, tap to shoot, red edge arrows show drones behind you. On a computer, or with no camera, you play in a 3D practice room with mouse aim (Space shoots, R reloads, C recenters, Esc or P pauses).
+
+Downed drones sometimes drop a glowing crate; shoot it to collect it: green is a med kit (+30 health), orange is double damage for 10 seconds, blue slows the drones for 7 seconds. Brutes drop crates more often.
 
 ## Play it on the web
 

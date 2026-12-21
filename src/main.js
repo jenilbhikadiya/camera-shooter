@@ -663,6 +663,89 @@ function removeEnemy(e) {
   if (i >= 0) { enemies.splice(i, 1); enemyRoots.splice(i, 1); }
 }
 
+// ---------- pickups (solo) ----------
+// Downed drones sometimes drop a crate. Shoot it to collect it.
+const PICKUPS = {
+  med:   { label: '+30 health', sub: 'Med kit', body: 0xf4f1e8, mark: 0x2fd27a },
+  power: { label: 'Double damage', sub: '10 seconds', body: 0x2b2f3a, mark: 0xff5a36 },
+  slow:  { label: 'Slow motion', sub: 'Drones slowed for 7 seconds', body: 0x2b2f3a, mark: 0x4db8ff },
+};
+const PICKUP_LIFE = 9;
+const pickups = [];
+const pickupRoots = [];
+let powerT = 0, slowT = 0;
+function makePickupMesh(t) {
+  const g = new THREE.Group();
+  block(g, t.body, 0.5, 0.5, 0.5, 0, 0, 0);
+  // a glowing plus on every face
+  for (const [a, b, c] of [[0.36, 0.12, 0.53], [0.12, 0.36, 0.53], [0.53, 0.12, 0.36], [0.53, 0.36, 0.12], [0.12, 0.53, 0.36], [0.36, 0.53, 0.12]]) {
+    block(g, t.mark, a, b, c, 0, 0, 0, t.mark);
+  }
+  return g;
+}
+function dropPickup(pos, enemyType) {
+  if (pickups.length >= 2) return;
+  const chance = enemyType === 'brute' ? 0.45 : hp < 40 ? 0.22 : 0.1;
+  if (Math.random() > chance) return;
+  const r = Math.random();
+  const kind = hp < 60 && r < 0.6 ? 'med' : r < 0.4 ? 'power' : r < 0.7 ? 'slow' : 'med';
+  const t = PICKUPS[kind];
+  const mesh = makePickupMesh(t);
+  mesh.position.copy(pos);
+  mesh.scale.setScalar(0.01);
+  scene.add(mesh);
+  const p = { mesh, kind, t, age: 0, y: pos.y };
+  mesh.userData.pickup = p;
+  pickups.push(p);
+  pickupRoots.push(mesh);
+}
+function removePickup(p) {
+  scene.remove(p.mesh);
+  const i = pickups.indexOf(p);
+  if (i >= 0) { pickups.splice(i, 1); pickupRoots.splice(i, 1); }
+}
+function collect(p) {
+  removePickup(p);
+  burst(p.mesh.position, p.t.mark, 14, 4);
+  if (p.kind === 'med') hp = Math.min(100, hp + 30);
+  if (p.kind === 'power') powerT = 10;
+  if (p.kind === 'slow') slowT = 7;
+  callout(p.t.label, p.t.sub);
+  buzz([20, 30, 20]);
+  updateHud();
+}
+function updatePickups(dt, time) {
+  for (const p of [...pickups]) {
+    p.age += dt;
+    const m = p.mesh;
+    m.scale.setScalar(Math.min(1, p.age * 3));
+    m.rotation.y += dt * 1.6;
+    m.rotation.x = Math.sin(time * 1.3) * 0.3;
+    m.position.y = p.y + Math.sin(time * 2.2) * 0.15;
+    // blink for the last few seconds
+    m.visible = p.age < PICKUP_LIFE - 2.5 || Math.floor(p.age * 8) % 2 === 0;
+    if (p.age > PICKUP_LIFE) removePickup(p);
+  }
+  if (powerT > 0) powerT = Math.max(0, powerT - dt);
+  if (slowT > 0) slowT = Math.max(0, slowT - dt);
+  renderBuffs();
+}
+let buffKey = '';
+function renderBuffs() {
+  const list = [];
+  if (powerT > 0) list.push(['power', `2x damage ${Math.ceil(powerT)}`]);
+  if (slowT > 0) list.push(['slow', `Slow-mo ${Math.ceil(slowT)}`]);
+  const key = list.map((b) => b[1]).join('|');
+  if (key === buffKey) return;
+  buffKey = key;
+  $('buffs').innerHTML = list.map(([k, t]) => `<span class="buff ${k}">${t}</span>`).join('');
+}
+function clearPickups() {
+  for (const p of [...pickups]) removePickup(p);
+  powerT = 0; slowT = 0;
+  renderBuffs();
+}
+
 // ---------- voxel debris ----------
 const debris = [];
 function burst(pos, color, n, power) {
@@ -742,7 +825,7 @@ function fire() {
 
   camera.updateMatrixWorld();
   ray.setFromCamera(center, camera);
-  const hits = ray.intersectObjects(enemyRoots, true);
+  const hits = ray.intersectObjects(pickups.length ? [...enemyRoots, ...pickupRoots] : enemyRoots, true);
   // the tracer starts at the muzzle as you see it on screen
   gun.updateMatrixWorld();
   const mz = flashLight.getWorldPosition(new THREE.Vector3()).project(gunCam);
@@ -751,8 +834,9 @@ function fire() {
   if (hits.length) {
     end = hits[0].point;
     let o = hits[0].object;
-    while (o && !o.userData.enemy) o = o.parent;
-    if (o) damage(o.userData.enemy, end, hits[0].object === o.children[2]); // the glowing eye is the weak spot
+    while (o && !o.userData.enemy && !o.userData.pickup) o = o.parent;
+    if (o?.userData.pickup) collect(o.userData.pickup);
+    else if (o) damage(o.userData.enemy, end, hits[0].object === o.children[2]); // the glowing eye is the weak spot
   } else {
     end = ray.ray.at(30, new THREE.Vector3());
   }
@@ -767,7 +851,7 @@ function fire() {
 }
 
 function damage(e, point, head = false) {
-  const dmg = head ? weapon.head : weapon.body;
+  const dmg = (head ? weapon.head : weapon.body) * (powerT > 0 ? 2 : 1);
   e.hp -= dmg;
   e.hitT = 0.12;
   sfx.hit();
@@ -786,6 +870,7 @@ function damage(e, point, head = false) {
     buzz(30);
     burst(e.mesh.position, e.t.body, 18 * e.t.size, 5);
     burst(e.mesh.position, e.t.trim, 8 * e.t.size, 4);
+    dropPickup(e.mesh.position, e.type);
     removeEnemy(e);
     const c = $('combo');
     c.textContent = mult > 1 ? `Combo x${mult}` : '';
@@ -848,8 +933,8 @@ function nextWave() {
   kills = 0;
   killsNeeded = 5 + wave * 3;
   hp = Math.min(100, hp + 15);
-  sfx.wave();
-  toast(`Wave ${wave}`);
+  const news = { 2: 'Brutes incoming', 3: 'Fast zips incoming' }[wave];
+  callout(`Wave ${wave}`, news ? `${news} · +15 health` : '+15 health');
   updateHud();
 }
 
@@ -870,6 +955,7 @@ function updateHud() {
 
 function resetGame() {
   for (const e of [...enemies]) removeEnemy(e);
+  clearPickups();
   resetStats();
   score = 0; wave = 1; hp = 100; ammo = weapon.mag; reloading = 0; sfx.stopReload(); cancelReloadUi(); kills = 0; killsNeeded = 8;
   spawnT = 1.2; combo = 0; comboT = 0;
@@ -920,7 +1006,7 @@ async function begin(e) {
   $('hud').hidden = false;
   state = 'play';
   btn.disabled = false;
-  toast(hasCamera ? 'Wave 1' : 'Practice room · Wave 1');
+  callout('Wave 1', hasCamera ? 'Look around for drones' : 'Practice room');
   setTimeout(() => {
     if (state === 'play' && !aim.sensors) toast(isMouse ? 'Move mouse or drag to aim' : 'Drag to aim, tap to shoot');
   }, 1500);
@@ -951,6 +1037,7 @@ async function resumeGame() {
 }
 function quitToMenu() {
   for (const e of [...enemies]) removeEnemy(e);
+  clearPickups();
   setLowHealth(0);
   sfx.stopReload(); cancelReloadUi(); reloading = 0;
   state = 'menu';
@@ -1163,13 +1250,13 @@ function tick(ts) {
       toCam.copy(camera.position).sub(m.position);
       const dist = toCam.length();
       toCam.normalize();
-      const sp = e.t.speed * (1 + wave * 0.06);
+      const sp = e.t.speed * (1 + wave * 0.06) * (slowT > 0 ? 0.35 : 1);
       m.position.addScaledVector(toCam, sp * dt);
-      const wig = e.type === 'zip' ? 2.4 : 0.6;
+      const wig = (e.type === 'zip' ? 2.4 : 0.6) * (slowT > 0 ? 0.35 : 1);
       m.position.x += Math.cos(time * 2.3 + e.phase) * wig * dt;
       m.position.y += Math.sin(time * 3.1 + e.phase) * wig * 0.5 * dt;
       m.lookAt(camera.position);
-      for (const r of m.userData.rotors) r.rotation.x += dt * 30;
+      for (const r of m.userData.rotors) r.rotation.x += dt * (slowT > 0 ? 8 : 30);
       // flash white when hit
       e.hitT -= dt;
       m.children[0].material = e.hitT > 0 ? mat(0xffffff, 0xffffff) : mat(e.t.body);
@@ -1181,6 +1268,7 @@ function tick(ts) {
       }
     }
     if (comboT > 0) { comboT -= dt; if (comboT <= 0) $('combo').classList.remove('on'); }
+    updatePickups(dt, time);
   } else {
     // idle drones circling behind the menu
     for (const e of enemies) e.mesh.rotation.y += dt;
