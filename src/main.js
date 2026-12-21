@@ -427,8 +427,14 @@ const sfx = {
   },
   swap() { sample('bolt', { vol: 0.5, rate: 1.3 }) || tone(500, 700, 0.06, 'square', 0.07); },
   wave() { tone(440, 880, 0.25, 'triangle', 0.15); },
+  click() { tone(2200, 1500, 0.03, 'triangle', 0.05); },
 };
 const buzz = (ms) => { if (!settings.get('vibrate')) return; try { navigator.vibrate?.(ms); } catch { /* not supported */ } };
+// A soft tick and tap on every menu button.
+document.addEventListener('pointerdown', (e) => {
+  if (!e.target.closest?.('.panel button, #pauseBtn, #rotate button')) return;
+  initAudio(); sfx.click(); buzz(6);
+}, true);
 
 // ---------- camera feed ----------
 const video = $('cam');
@@ -572,7 +578,11 @@ addEventListener('pointerup', (e) => {
   drag = null;
 });
 addEventListener('pointercancel', () => { drag = null; triggerHeld = false; });
-document.addEventListener('pointerlockchange', () => { locked = document.pointerLockElement === canvas; });
+document.addEventListener('pointerlockchange', () => {
+  const was = locked;
+  locked = document.pointerLockElement === canvas;
+  if (was && !locked) pauseGame(); // Esc released the mouse
+});
 
 $('fire').addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); pullTrigger(); });
 $('weaponBtn').addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); });
@@ -585,6 +595,10 @@ $('weaponBtn').addEventListener('click', (e) => {
 $('reloadBtn').addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); initAudio(); reload(); });
 $('recal').addEventListener('click', (e) => { e.stopPropagation(); recenter(); toast('Recentered'); });
 addEventListener('keydown', (e) => {
+  if ((e.key === 'Escape' || e.key === 'p' || e.key === 'P') && mode === 'solo') {
+    if (state === 'play') { pauseGame(); return; }
+    if (state === 'paused' && !$('pause').hidden) { resumeGame(); return; }
+  }
   if (state !== 'play') return;
   const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
   if (k === ' ') { e.preventDefault(); if (!e.repeat) pullTrigger(); return; }
@@ -913,6 +927,44 @@ async function begin(e) {
 }
 $('start').addEventListener('click', begin);
 $('again').addEventListener('click', begin);
+
+// ---------- pause (solo) ----------
+function pauseGame() {
+  if (state !== 'play' || mode !== 'solo') return;
+  state = 'paused';
+  triggerHeld = false; keys.clear(); drag = null;
+  setScope(false);
+  if (document.pointerLockElement) document.exitPointerLock?.();
+  $('pScore').textContent = score;
+  $('pWave').textContent = wave;
+  $('pause').hidden = false;
+}
+async function resumeGame() {
+  if (state !== 'paused' || mode !== 'solo') return;
+  $('pause').hidden = true;
+  $('settings').hidden = true;
+  if (matchMedia('(pointer: fine)').matches && !aim.sensors) {
+    try { await canvas.requestPointerLock?.(); } catch { /* drag to aim instead */ }
+  }
+  timer.update(performance.now()); // don't count the pause as one long frame
+  state = 'play';
+}
+function quitToMenu() {
+  for (const e of [...enemies]) removeEnemy(e);
+  setLowHealth(0);
+  sfx.stopReload(); cancelReloadUi(); reloading = 0;
+  state = 'menu';
+  for (const id of ['pause', 'over', 'hud', 'settings']) $(id).hidden = true;
+  $('best').textContent = best;
+  $('menu').hidden = false;
+}
+$('pauseBtn').addEventListener('click', (e) => { e.stopPropagation(); pauseGame(); });
+$('resume').addEventListener('click', resumeGame);
+$('restart').addEventListener('click', (e) => { $('pause').hidden = true; begin(e); });
+$('quit').addEventListener('click', quitToMenu);
+$('overMenu').addEventListener('click', quitToMenu);
+$('pauseSettings').addEventListener('click', () => { openSettings('pause'); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) pauseGame(); });
 
 // Tell the player up front what this browser can do.
 {
@@ -1303,8 +1355,15 @@ $('crossChoices').addEventListener('click', (e) => {
   const b = e.target.closest('button');
   if (b) { settings.set('cross', b.dataset.c); renderSettings(); }
 });
-$('settingsBtn').addEventListener('click', () => { renderOrientation(); renderSettings(); $('menu').hidden = true; $('settings').hidden = false; });
-$('settingsBack').addEventListener('click', () => { $('settings').hidden = true; $('menu').hidden = false; });
+let settingsFrom = 'menu';
+function openSettings(from) {
+  settingsFrom = from;
+  renderOrientation(); renderSettings();
+  $(from).hidden = true;
+  $('settings').hidden = false;
+}
+$('settingsBtn').addEventListener('click', () => openSettings('menu'));
+$('settingsBack').addEventListener('click', () => { $('settings').hidden = true; $(settingsFrom).hidden = false; });
 $('howBtn').addEventListener('click', () => { $('menu').hidden = true; $('howto').hidden = false; });
 $('howBack').addEventListener('click', () => { $('howto').hidden = true; $('menu').hidden = false; });
 setOrientation(getOrientation());

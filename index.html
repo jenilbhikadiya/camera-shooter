@@ -37,6 +37,7 @@
     <div id="scope"></div>
     <div id="lowhp"></div>
     <div class="top">
+      <button id="pauseBtn" class="solo" aria-label="Pause"><i></i><i></i></button>
       <div class="stat solo"><span>Score</span><b id="score">0</b></div>
       <div class="stat solo"><span>Wave</span><b id="wave">1</b></div>
       <div id="plist" class="tag"></div>
@@ -189,6 +190,18 @@
       <p class="lead">You scored <b id="final">0</b> and reached wave <b id="finalWave">1</b>.</p>
       <div id="soloStats" class="mystats"></div>
       <button id="again" class="big">Play again</button>
+      <button id="overMenu" class="link">Main menu</button>
+    </div>
+  </section>
+
+  <section id="pause" class="panel" hidden>
+    <div class="card">
+      <h1>Paused</h1>
+      <p class="lead">Score <b id="pScore">0</b> · Wave <b id="pWave">1</b></p>
+      <button id="resume" class="big">Resume</button>
+      <button id="restart" class="alt">Restart</button>
+      <button id="pauseSettings" class="alt">Settings</button>
+      <button id="quit" class="link">Quit to menu</button>
     </div>
   </section>
 
