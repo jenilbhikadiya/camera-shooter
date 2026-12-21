@@ -25,6 +25,10 @@ Blocky drones fly into your room in waves; move the phone (gyroscope) or drag to
 
 Downed drones sometimes drop a glowing crate; shoot it to collect it: green is a med kit (+30 health), orange is double damage for 10 seconds, blue slows the drones for 7 seconds. Brutes drop crates more often.
 
+## Levels and gun finishes
+
+Every match earns XP: in solo 10 per drone, 5 per headshot and 50 per wave cleared; in laser tag 25 for playing, 50 per tag and 100 for a win. Your level shows on the start screen, and levels unlock paint finishes for all guns: Desert (2), Olive drab (4), Arctic (6), Crimson (9) and Gold (12). Pick one under the gun preview. Progress is kept on the phone.
+
 ## Play it on the web
 
 The page has no build step, so GitHub Pages serves it straight from `main`:

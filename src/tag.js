@@ -420,6 +420,11 @@ export function initTag(api) {
     document.body.classList.remove('dead');
     api.pausePlay();
     show('tagEnd');
+    const me = room.players.find((p) => p.id === myId);
+    const w = String(room.winner);
+    const won = w === myId || (w.startsWith('team:') && me?.team === w.slice(5));
+    const kills = me?.kills || 0;
+    $('tagXp').innerHTML = api.awardXp(25 + kills * 50 + (won ? 100 : 0));
   }
 
   function leave(reason) {
