@@ -929,6 +929,17 @@ function reload() {
   updateHud();
 }
 
+/** A red arc around the crosshair pointing to where the hit came from (top = in front). */
+const dirV = new THREE.Vector3();
+function showHitFrom(pos) {
+  camera.updateMatrixWorld();
+  dirV.copy(pos).applyMatrix4(camera.matrixWorldInverse);
+  const a = Math.atan2(dirV.x, -dirV.z);
+  const el = document.createElement('i');
+  el.style.transform = `rotate(${a}rad)`;
+  $('dmgdir').append(el);
+  setTimeout(() => el.remove(), 1100);
+}
 function hurt(amount) {
   hp = Math.max(0, hp - amount);
   sfx.hurt();
@@ -987,6 +998,10 @@ function gameOver() {
   state = 'over';
   setLowHealth(0);
   if (document.pointerLockElement) document.exitPointerLock?.();
+  const runs = saveRun();
+  $('topRuns').innerHTML = runs.list.map((r, i) =>
+    `<li${i === runs.mine ? ' class="me"' : ''}><span>${i + 1}</span><b>${r.score}</b><small>Wave ${r.wave} · ${r.gun}</small></li>`).join('');
+  if (score > best && best > 0) callout('New best!', `${score} points`);
   if (score > best) {
     best = score;
     try { localStorage.setItem('camshooter.best', best); } catch { /* storage blocked */ }
@@ -998,6 +1013,19 @@ function gameOver() {
   $('soloXp').innerHTML = awardXp(stats.kills * 10 + stats.heads * 5 + (wave - 1) * 50);
   $('hud').hidden = true;
   $('over').hidden = false;
+}
+
+/** Keeps the top 5 solo runs on this phone; returns them and where this run landed (-1 if not in). */
+function saveRun() {
+  let list = [];
+  try { list = JSON.parse(localStorage.getItem('camshooter.runs') || '[]'); } catch { /* storage blocked */ }
+  if (!Array.isArray(list)) list = [];
+  const run = { score, wave, gun: weapon.name, at: Date.now() };
+  list.push(run);
+  list.sort((a, b) => b.score - a.score || a.at - b.at);
+  list = list.slice(0, 5);
+  try { localStorage.setItem('camshooter.runs', JSON.stringify(list)); } catch { /* storage blocked */ }
+  return { list, mine: list.indexOf(run) };
 }
 
 // ---------- start ----------
@@ -1347,6 +1375,7 @@ function tick(ts) {
       if (dist < 1.6) {
         burst(m.position, e.t.body, 10, 3);
         removeEnemy(e);
+        showHitFrom(m.position);
         hurt(e.type === 'brute' ? 30 : 15);
         if (state !== 'play') break;
       }
