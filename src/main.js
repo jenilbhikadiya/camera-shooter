@@ -611,7 +611,16 @@ document.addEventListener('pointerlockchange', () => {
   if (was && !locked) pauseGame(); // Esc released the mouse
 });
 
-$('fire').addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); pullTrigger(); });
+$('fire').addEventListener('pointerdown', (e) => {
+  e.stopPropagation(); e.preventDefault();
+  const f = $('fire'), r = document.createElement('i'); // ripple from the finger
+  const box = f.getBoundingClientRect();
+  r.className = 'ripple';
+  r.style.left = (e.clientX - box.left) + 'px'; r.style.top = (e.clientY - box.top) + 'px';
+  f.append(r);
+  setTimeout(() => r.remove(), 500);
+  pullTrigger();
+});
 $('weaponBtn').addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); });
 $('weaponBtn').addEventListener('click', (e) => {
   e.stopPropagation();
@@ -850,7 +859,7 @@ function fire() {
   if (state !== 'play') return;
   initAudio();
   if (reloading > 0 || switching > 0 || fireCooldown > 0) return;
-  if (ammo <= 0) { sfx.empty(); triggerHeld = false; reload(); return; }
+  if (ammo <= 0) { sfx.empty(); triggerHeld = false; bumpEl($('ammo').parentElement); reload(); return; }
   ammo--;
   fireCooldown = 60 / weapon.rpm;
   recoil = 1;
@@ -1023,8 +1032,25 @@ function nextWave() {
   updateHud();
 }
 
+let shownScore = 0, shownWave = 1, rollRaf = 0;
+function bumpEl(el) { el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); }
+/** The score counts up to its new value instead of jumping. */
+function rollScore() {
+  cancelAnimationFrame(rollRaf);
+  if (score < shownScore || reduceMotion) { shownScore = score; $('score').textContent = score; return; }
+  const from = shownScore, to = score, t0 = performance.now();
+  const step = (now) => {
+    const k = Math.min(1, (now - t0) / 450);
+    shownScore = Math.round(from + (to - from) * (1 - Math.pow(1 - k, 3)));
+    $('score').textContent = shownScore;
+    if (k < 1) rollRaf = requestAnimationFrame(step);
+  };
+  rollRaf = requestAnimationFrame(step);
+  bumpEl($('score'));
+}
 function updateHud() {
-  $('score').textContent = score;
+  if (score !== shownScore) rollScore();
+  if (wave !== shownWave) { shownWave = wave; bumpEl($('wave')); }
   $('wave').textContent = wave;
   $('ammo').textContent = reloading > 0 ? '•••' : ammo;
   $('magSize').textContent = '/ ' + weapon.mag;
@@ -1034,6 +1060,7 @@ function updateHud() {
   if (mode === 'tag') return; // laser tag draws its own health
   const bar = $('hp');
   bar.style.width = hp + '%';
+  $('hpTrail').style.width = hp + '%'; // lags behind, so you see the chunk you lost
   bar.classList.toggle('low', hp <= 35);
   setLowHealth(hp);
 }
@@ -1042,7 +1069,7 @@ function resetGame() {
   for (const e of [...enemies]) removeEnemy(e);
   clearPickups();
   resetStats();
-  score = 0; wave = 1; hp = 100; ammo = weapon.mag; reloading = 0; sfx.stopReload(); cancelReloadUi(); kills = 0; killsNeeded = 8;
+  score = 0; shownScore = 0; wave = 1; shownWave = 1; $('score').textContent = 0; hp = 100; ammo = weapon.mag; reloading = 0; sfx.stopReload(); cancelReloadUi(); kills = 0; killsNeeded = 8;
   spawnT = 1.2; combo = 0; comboT = 0;
   updateHud();
 }
@@ -1485,6 +1512,8 @@ function tick(ts) {
       m.position.y += Math.sin(time * 3.1 + e.phase) * wig * 0.5 * dt;
       m.lookAt(camera.position);
       for (const r of m.userData.rotors) r.rotation.x += dt * (slowT > 0 ? 8 : 30);
+      const blink = (time + e.phase) % 3.2 < 0.12; // drones blink now and then
+      m.children[2].scale.y = (blink ? 0.04 : 0.22) * e.t.size * 0.55;
       // flash white when hit
       e.hitT -= dt;
       m.children[0].material = e.hitT > 0 ? mat(0xffffff, 0xffffff) : mat(e.t.body);
