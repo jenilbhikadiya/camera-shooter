@@ -8,6 +8,7 @@ const copyAppFiles = () => ({
   name: 'copy-app-files',
   closeBundle() {
     cpSync('manifest.webmanifest', 'dist/manifest.webmanifest');
+    cpSync('sw.js', 'dist/sw.js');
     cpSync('icons', 'dist/icons', { recursive: true });
     // Vite also emits a hashed copy under assets/: point its paths one level up.
     for (const f of readdirSync('dist/assets').filter((n) => n.endsWith('.webmanifest'))) {

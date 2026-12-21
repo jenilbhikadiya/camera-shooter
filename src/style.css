@@ -465,3 +465,5 @@ body.dead #respawn.on { display: grid; }
   .finishes button { width: 28px; height: 28px; }
   .stat-row { font-size: 12px; }
 }
+.install { width: 100%; margin-top: 8px; color: #ffd23f; border: 1px solid #ffd23f55; }
+.install[hidden] { display: none; }
