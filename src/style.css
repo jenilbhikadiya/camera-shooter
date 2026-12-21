@@ -578,3 +578,23 @@ body.shake #gl, body.shake #cam, body.shake #ov { animation: shake .32s ease-out
 #confetti i { position: absolute; top: -20px; border-radius: 2px; animation: fall 2s cubic-bezier(.3, .6, .5, 1) forwards; }
 @keyframes fall { 0% { transform: translate(0, 0) rotate(0); opacity: 1; } 85% { opacity: 1; } 100% { transform: translate(var(--dx), 105vh) rotate(var(--r)); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { #fx .pop, #fx .ring, #fx .spark, #combo.bump { animation-duration: .01s; } }
+
+/* lively HUD */
+.stat.hp .bar { position: relative; }
+#hpTrail { position: absolute; left: 0; top: 0; z-index: 0; background: #fff !important; opacity: .75; transition: width .6s .3s ease-in; }
+#hp { position: relative; z-index: 1; }
+.stat.hp .bar { isolation: isolate; }
+.stat b.bump { animation: statBump .4s cubic-bezier(.2, 1.8, .4, 1); }
+@keyframes statBump { 0% { transform: scale(1.45); color: #ffd23f; } 100% { transform: scale(1); } }
+.stat b { display: inline-block; transform-origin: left center; }
+.ammo.bump { animation: nope .35s ease-out; }
+@keyframes nope { 20% { transform: translateX(-6px); } 40% { transform: translateX(6px); } 60% { transform: translateX(-4px); } 80% { transform: translateX(3px); } }
+.ammo.low b { animation: lowPulse .8s ease-in-out infinite; }
+@keyframes lowPulse { 50% { opacity: .45; } }
+#reloadBtn.nudge { animation: nudge 1s ease-in-out infinite; }
+@keyframes nudge { 50% { transform: scale(1.1); box-shadow: 0 0 18px #ffd23f99; } }
+#fire { position: relative; overflow: hidden; }
+#fire .ripple { position: absolute; width: 20px; height: 20px; margin: -10px 0 0 -10px; border-radius: 50%; background: #fff8; pointer-events: none; animation: ripple .5s ease-out forwards; }
+@keyframes ripple { to { transform: scale(9); opacity: 0; } }
+#pauseBtn:active { transform: scale(.9); }
+@media (prefers-reduced-motion: reduce) { .stat b.bump, .ammo.bump, .ammo.low b, #reloadBtn.nudge, #fire .ripple { animation: none; } }
