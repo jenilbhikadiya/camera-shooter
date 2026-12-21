@@ -548,8 +548,10 @@ export function initTag(api) {
       const locked = t && t.person === p;
       const b = p.box;
       const col = locked ? '#ff3b2f' : p.who ? `rgb(${colourById(p.who.colour).rgb})` : '#ffffffcc';
-      brackets(b, col, locked ? 4 : 3);
-      if (locked && t.head) brackets(p.head, '#ffd23f', 3);
+      // locked brackets breathe in and out so a lock is easy to see
+      const pulse = locked ? 5 + Math.sin(performance.now() / 80) * 4 : 0;
+      brackets(b, col, locked ? 4 : 3, pulse);
+      if (locked && t.head) brackets(p.head, '#ffd23f', 3, pulse * 0.5);
       // name tag + health bar above the head
       const w = 120, x = (b.x0 + b.x1) / 2 - w / 2, y = Math.max(84, b.y0 - 34); // stay below the HUD
       g.fillStyle = 'rgba(10,12,18,.65)';
@@ -565,7 +567,8 @@ export function initTag(api) {
       g.fillRect(x + 8, y + 18, (w - 16) * hpv / 100, 5);
     }
   }
-  function brackets(b, col, lw) {
+  function brackets(b0, col, lw, pad = 0) {
+    const b = { x0: b0.x0 - pad, y0: b0.y0 - pad, x1: b0.x1 + pad, y1: b0.y1 + pad };
     const L = Math.min(28, (b.x1 - b.x0) / 3, (b.y1 - b.y0) / 3);
     g.strokeStyle = col; g.lineWidth = lw; g.lineCap = 'round';
     g.beginPath();
