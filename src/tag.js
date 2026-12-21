@@ -418,11 +418,11 @@ export function initTag(api) {
     renderHud();
     let n = Math.max(1, Math.round(msUntilStart / 1000));
     clearInterval(countdownTimer);
-    api.toast(String(n));
+    api.count(String(n));
     countdownTimer = setInterval(() => {
       n--;
-      if (n > 0) api.toast(String(n));
-      else { api.toast('Go!'); api.sfx.wave(); clearInterval(countdownTimer); }
+      if (n > 0) api.count(String(n));
+      else { api.count('GO!', true); api.sfx.wave(); clearInterval(countdownTimer); }
     }, 1000);
   }
   function endRound() {

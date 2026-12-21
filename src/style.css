@@ -598,3 +598,37 @@ body.shake #gl, body.shake #cam, body.shake #ov { animation: shake .32s ease-out
 @keyframes ripple { to { transform: scale(9); opacity: 0; } }
 #pauseBtn:active { transform: scale(.9); }
 @media (prefers-reduced-motion: reduce) { .stat b.bump, .ammo.bump, .ammo.low b, #reloadBtn.nudge, #fire .ripple { animation: none; } }
+
+/* countdown */
+#count { position: absolute; top: 50%; left: 0; right: 0; text-align: center; font-size: 110px; font-weight: 900; line-height: 1; margin-top: -55px;
+  color: #fff; text-shadow: 0 6px 0 #9e2410, 0 0 40px #ff4d2e; opacity: 0; pointer-events: none; }
+#count.on { animation: countIn .95s cubic-bezier(.2, 1.6, .4, 1) forwards; }
+#count.go { color: #3ee08f; text-shadow: 0 6px 0 #0f6b3e, 0 0 50px #3ee08f; }
+@keyframes countIn { 0% { opacity: 0; transform: scale(2.6) rotate(-8deg); } 25% { opacity: 1; transform: scale(1) rotate(0); } 75% { opacity: 1; transform: scale(.95); } 100% { opacity: 0; transform: scale(.6); } }
+
+/* floating embers behind the start screen */
+.menu { overflow-x: hidden; }
+.embers { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+.embers i { position: absolute; bottom: -10px; width: 6px; height: 6px; border-radius: 50%; background: #ff7a4d; box-shadow: 0 0 10px #ff4d2e, 0 0 3px #ffd23f;
+  opacity: 0; animation: ember 7s linear infinite; }
+.embers i:nth-child(1) { left: 43%; animation-delay: 6.6s; animation-duration: 7.0s; transform: scale(0.54); }
+.embers i:nth-child(2) { left: 70%; animation-delay: 0.7s; animation-duration: 7.9s; transform: scale(1.23); }
+.embers i:nth-child(3) { left: 29%; animation-delay: 0.3s; animation-duration: 7.2s; transform: scale(0.56); }
+.embers i:nth-child(4) { left: 13%; animation-delay: 3.9s; animation-duration: 5.3s; transform: scale(0.95); }
+.embers i:nth-child(5) { left: 30%; animation-delay: 4.4s; animation-duration: 7.9s; transform: scale(0.55); }
+.embers i:nth-child(6) { left: 76%; animation-delay: 2.8s; animation-duration: 9.9s; transform: scale(0.54); }
+.embers i:nth-child(7) { left: 19%; animation-delay: 2.0s; animation-duration: 5.7s; transform: scale(0.59); }
+.embers i:nth-child(8) { left: 41%; animation-delay: 3.9s; animation-duration: 8.4s; transform: scale(0.58); }
+.embers i:nth-child(9) { left: 75%; animation-delay: 4.5s; animation-duration: 6.9s; transform: scale(0.94); }
+.embers i:nth-child(10) { left: 10%; animation-delay: 4.0s; animation-duration: 8.1s; transform: scale(0.90); }
+.embers i:nth-child(11) { left: 70%; animation-delay: 3.0s; animation-duration: 6.6s; transform: scale(0.97); }
+.embers i:nth-child(12) { left: 60%; animation-delay: 2.5s; animation-duration: 6.2s; transform: scale(0.64); }
+.embers i:nth-child(13) { left: 33%; animation-delay: 0.6s; animation-duration: 6.5s; transform: scale(0.90); }
+.embers i:nth-child(14) { left: 45%; animation-delay: 5.1s; animation-duration: 6.4s; transform: scale(1.28); }
+.embers i:nth-child(15) { left: 17%; animation-delay: 3.6s; animation-duration: 5.8s; transform: scale(0.77); }
+.embers i:nth-child(16) { left: 64%; animation-delay: 3.0s; animation-duration: 9.8s; transform: scale(0.56); }
+.embers i:nth-child(17) { left: 73%; animation-delay: 4.0s; animation-duration: 9.4s; transform: scale(0.75); }
+.embers i:nth-child(18) { left: 90%; animation-delay: 2.5s; animation-duration: 7.5s; transform: scale(1.14); }
+@keyframes ember { 0% { opacity: 0; translate: 0 0; } 10% { opacity: .9; } 50% { translate: 20px -50vh; } 100% { opacity: 0; translate: -15px -105vh; } }
+.menu-wrap { position: relative; z-index: 1; }
+@media (prefers-reduced-motion: reduce) { .embers { display: none; } #count.on { animation-duration: .01s; } }
