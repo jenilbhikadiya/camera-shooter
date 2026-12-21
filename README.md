@@ -15,7 +15,7 @@ Laser tag through your phone camera. Everyone opens the game on their phone, joi
   | P226 | Pistol | Semi-automatic | 15 | 15 / 34 |
 
 - **Hits:** damage depends on the gun (above); a headshot does more. At 0 health you're out and spectate; last player standing wins the round. Every phone shows everyone's health live.
-- **Rooms:** one phone taps *Create room* and gets a code; the others type it and *Join*. Phones connect directly over WebRTC (PeerJS), with the creating phone acting as host. No server of your own is needed.
+- **Rooms:** one phone taps *Create room* and gets a code; the others type it and *Join*, scan the QR code in the lobby, or open the shared invite link (`…/#join=CODE`), which fills in the code for them. Phones connect directly over WebRTC (PeerJS), with the creating phone acting as host. No server of your own is needed.
 - **Who did I hit?** With one opponent left, it's them. With more, each player picks the colour of their top when joining, and the phone matches the colour it sees on the person's torso. Wear clearly different colours for 3+ players.
 - **Needs:** camera permission and internet (the body-tracking model and matchmaking load online). Phones on the same Wi-Fi connect most reliably.
 

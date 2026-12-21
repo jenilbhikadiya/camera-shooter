@@ -79,6 +79,42 @@ export function initTag(api) {
   $('join').addEventListener('click', () => connect(false));
   $('code').addEventListener('keydown', (e) => { if (e.key === 'Enter') connect(false); });
 
+  // ---------- invite links ----------
+  const PAGES_URL = 'https://jenilbhikadiya.github.io/camera-shooter/';
+  function inviteUrl(code) {
+    const web = /^https?:$/.test(location.protocol) && !/^(localhost|capacitor)$/.test(location.hostname) && !window.Capacitor?.isNativePlatform?.();
+    const base = web ? location.origin + location.pathname : PAGES_URL;
+    return `${base}#join=${code}`;
+  }
+  async function renderInvite(code) {
+    $('qr').innerHTML = '';
+    try {
+      const { default: qrcode } = await import('qrcode-generator');
+      const q = qrcode(0, 'M');
+      q.addData(inviteUrl(code));
+      q.make();
+      $('qr').innerHTML = q.createSvgTag({ cellSize: 4, margin: 0, scalable: true });
+    } catch (e) { console.warn('QR failed', e); }
+  }
+  $('shareBtn').addEventListener('click', async () => {
+    const code = $('roomCode').textContent;
+    const url = inviteUrl(code);
+    const text = `Join my Camera Shooter laser tag room ${code}`;
+    try {
+      if (navigator.share) { await navigator.share({ title: 'Camera Shooter', text, url }); return; }
+    } catch (e) { if (e?.name === 'AbortError') return; }
+    try { await navigator.clipboard.writeText(url); api.toast('Invite link copied'); }
+    catch { api.toast(url); }
+  });
+  // Opened from an invite link: jump straight to the join screen with the code filled in.
+  const inv = /#join=([A-Za-z0-9]{4})/.exec(location.hash);
+  if (inv) {
+    $('code').value = inv[1].toUpperCase();
+    show('tagSetup');
+    status(`Invited to room ${inv[1].toUpperCase()}. Check your name, then tap Join.`);
+    history.replaceState(null, '', location.pathname + location.search);
+  }
+
   function myName() {
     const n = $('pname').value.trim().slice(0, 12) || randomName();
     $('pname').value = n;
@@ -118,6 +154,7 @@ export function initTag(api) {
       }
       status('');
       $('roomCode').textContent = host ? net.code : code;
+      renderInvite(host ? net.code : code);
       show('lobby');
       renderLobby();
     } catch (e) {

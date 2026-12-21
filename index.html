@@ -22,7 +22,8 @@
     "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
     "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/",
     "@mediapipe/tasks-vision": "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.3.0/vision_bundle.mjs",
-    "peerjs": "https://cdn.jsdelivr.net/npm/peerjs@1.5.5/+esm"
+    "peerjs": "https://cdn.jsdelivr.net/npm/peerjs@1.5.5/+esm",
+    "qrcode-generator": "https://cdn.jsdelivr.net/npm/qrcode-generator@2.0.4/dist/qrcode.mjs"
   } }</script>
 </head>
 <body>
@@ -131,7 +132,13 @@
     <div class="card">
       <p class="label">Room code</p>
       <p id="roomCode" class="code">----</p>
-      <p class="note">Friends open this page, tap Laser tag, type this code and Join.</p>
+      <div class="invite">
+        <div id="qr" aria-label="QR code with the invite link"></div>
+        <div class="invite-side">
+          <p class="note">Friends scan this code with their phone camera, or type the room code under Laser tag.</p>
+          <button id="shareBtn" class="small">Share invite link</button>
+        </div>
+      </div>
       <div id="modeBox">
         <p class="label">Game mode</p>
         <div id="modeChoices" class="seg" role="radiogroup" aria-label="Game mode"></div>
