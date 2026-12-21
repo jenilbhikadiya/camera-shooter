@@ -643,6 +643,7 @@ const TYPES = {
   drone: { hp: 24, speed: 1.15, size: 1, score: 100, body: 0x2bb3a3, trim: 0xf4f1e8, eye: 0xff3b2f },
   zip:   { hp: 24, speed: 2.1,  size: 0.75, score: 150, body: 0xffc83d, trim: 0x2b2f3a, eye: 0x2b8cff },
   brute: { hp: 90, speed: 0.6,  size: 1.6, score: 300, body: 0xd8433a, trim: 0x2b2f3a, eye: 0xffe14d },
+  boss:  { hp: 700, speed: 0.32, size: 3.2, score: 2500, body: 0x3b2f63, trim: 0xd9d9e3, eye: 0xff2bd6, dmg: 60 },
 };
 function makeEnemyMesh(t) {
   const g = new THREE.Group();
@@ -658,15 +659,21 @@ function makeEnemyMesh(t) {
     rotors.push(r);
   }
   g.userData.rotors = rotors;
+  if (t.hp >= 90) { // health bar over the big ones (added last: children[0] and [2] are core and eye)
+    const w = s * 1.3;
+    block(g, 0x111318, w + 0.04, s * 0.1 + 0.04, 0.01, 0, s * 0.8, 0.02, 0x111318);
+    g.userData.bar = { fg: block(g, 0x3ee08f, w, s * 0.1, 0.012, 0, s * 0.8, 0.035, 0x3ee08f), w };
+  }
   return g;
 }
 
 const enemies = [];
 const enemyRoots = [];
-function spawnEnemy() {
+function spawnEnemy(force) {
   let type = 'drone';
   const r = Math.random();
-  if (wave >= 2 && r < 0.12 + wave * 0.02) type = 'brute';
+  if (force) type = force;
+  else if (wave >= 2 && r < 0.12 + wave * 0.02) type = 'brute';
   else if (wave >= 3 && r > 0.72) type = 'zip';
   const t = TYPES[type];
   const mesh = makeEnemyMesh(t);
@@ -675,7 +682,7 @@ function spawnEnemy() {
   const camYaw = Math.atan2(-tmpV.set(0, 0, -1).applyQuaternion(camera.quaternion).x, -tmpV.z);
   const yaw = camYaw + (Math.random() * 2 - 1) * spread;
   const pitch = (Math.random() * 0.5 - 0.12);
-  const dist = 11 + Math.random() * 4;
+  const dist = type === 'boss' ? 19 : 11 + Math.random() * 4;
   mesh.position.set(-Math.sin(yaw) * Math.cos(pitch) * dist, Math.sin(pitch) * dist, -Math.cos(yaw) * Math.cos(pitch) * dist);
   mesh.scale.setScalar(0.01);
   scene.add(mesh);
@@ -683,9 +690,14 @@ function spawnEnemy() {
   mesh.userData.enemy = e;
   enemies.push(e);
   enemyRoots.push(mesh);
+  if (type === 'boss') { $('bossbar').hidden = false; document.body.classList.add('boss'); updateBossBar(e); }
+}
+function updateBossBar(e) {
+  $('bossfill').style.width = Math.max(0, e.hp / e.t.hp) * 100 + '%';
 }
 function removeEnemy(e) {
   scene.remove(e.mesh);
+  if (e.type === 'boss') { $('bossbar').hidden = true; document.body.classList.remove('boss'); }
   const i = enemies.indexOf(e);
   if (i >= 0) { enemies.splice(i, 1); enemyRoots.splice(i, 1); }
 }
@@ -886,6 +898,14 @@ function damage(e, point, head = false) {
   burst(point, e.t.body, 3, 2);
   const sp = tmpV.copy(point).project(camera);
   const killed = e.hp <= 0;
+  const bar = e.mesh.userData.bar;
+  if (bar) {
+    const k = Math.max(0, e.hp / e.t.hp);
+    bar.fg.scale.x = Math.max(0.001, bar.w * k);
+    bar.fg.position.x = -bar.w * (1 - k) / 2;
+    bar.fg.material = k < 0.35 ? mat(0xff4d2e, 0xff4d2e) : mat(0x3ee08f, 0x3ee08f);
+  }
+  if (e.type === 'boss') updateBossBar(e);
   if (head) challenge('heads');
   if (killed) {
     challenge('kills');
@@ -979,6 +999,11 @@ function nextWave() {
   killsNeeded = 5 + wave * 3;
   hp = Math.min(100, hp + 15);
   challenge('wave', wave);
+  if (wave % 5 === 0) {
+    spawnEnemy('boss');
+    callout(`Boss wave ${wave}`, 'The mothership is coming · aim for its eye');
+    return updateHud();
+  }
   const news = { 2: 'Brutes incoming', 3: 'Fast zips incoming' }[wave];
   callout(`Wave ${wave}`, news ? `${news} · +15 health` : '+15 health');
   updateHud();
@@ -1395,7 +1420,7 @@ function tick(ts) {
         burst(m.position, e.t.body, 10, 3);
         removeEnemy(e);
         showHitFrom(m.position);
-        hurt(e.type === 'brute' ? 30 : 15);
+        hurt(e.t.dmg || (e.type === 'brute' ? 30 : 15));
         if (state !== 'play') break;
       }
     }
