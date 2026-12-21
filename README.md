@@ -23,6 +23,8 @@ Laser tag through your phone camera. Everyone opens the game on their phone, joi
 
 Blocky drones fly into your room in waves; move the phone (gyroscope) or drag to aim, tap to shoot, red edge arrows show drones behind you. On a computer, or with no camera, you play in a 3D practice room with mouse aim (Space shoots, R reloads, C recenters, Esc or P pauses).
 
+Every 5th wave brings a boss, the Mothership, with its own health bar; brutes show a health bar too. When a drone reaches you, a red arc around the crosshair shows where it came from. Your top 5 runs are kept on the phone.
+
 Downed drones sometimes drop a glowing crate; shoot it to collect it: green is a med kit (+30 health), orange is double damage for 10 seconds, blue slows the drones for 7 seconds. Brutes drop crates more often.
 
 ## Levels and gun finishes
@@ -32,6 +34,10 @@ Every match earns XP: in solo 10 per drone, 5 per headshot and 50 per wave clear
 ## Daily challenges
 
 Tap *Daily* on the start screen: three goals a day (for example "Down 25 drones", "Land 10 headshots", "Tag 3 players"), the same for everyone on that date, each worth 150 XP. At most one needs friends for laser tag. They reset at midnight.
+
+## Settings
+
+Screen orientation, sound volume, drag/mouse aim speed, vibration, left-handed controls, solo difficulty (Easy, Normal, Hard; Hard earns 1.5x XP), graphics (High, Balanced, Battery saver) and crosshair colour. All are remembered on the phone.
 
 ## Play it on the web
 
