@@ -4,7 +4,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { initTag } from './tag.js';
 import { WEAPONS, weaponById } from './weapons.js';
 import { CHOICES, getOrientation, setOrientation } from './orientation.js';
-import { settings, CROSS_COLOURS, PERF, perf } from './settings.js';
+import { settings, CROSS_COLOURS, PERF, perf, DIFFS, diff } from './settings.js';
 import { progress, FINISHES } from './progress.js';
 import { daily, REWARD } from './daily.js';
 
@@ -1049,7 +1049,7 @@ function gameOver() {
   $('final').textContent = score;
   $('soloStats').innerHTML = statsHtml();
   $('finalWave').textContent = wave;
-  $('soloXp').innerHTML = awardXp(stats.kills * 10 + stats.heads * 5 + (wave - 1) * 50);
+  $('soloXp').innerHTML = awardXp((stats.kills * 10 + stats.heads * 5 + (wave - 1) * 50) * diff().xp);
   $('hud').hidden = true;
   $('over').hidden = false;
 }
@@ -1396,7 +1396,7 @@ function tick(ts) {
     const maxAlive = 3 + wave;
     if (spawnT <= 0 && enemies.length < maxAlive) {
       spawnEnemy();
-      spawnT = Math.max(0.55, 2.3 - wave * 0.2) * (0.7 + Math.random() * 0.6);
+      spawnT = Math.max(0.55, 2.3 - wave * 0.2) * (0.7 + Math.random() * 0.6) * diff().spawn;
     }
     // enemies fly at you
     for (const e of [...enemies]) {
@@ -1406,7 +1406,7 @@ function tick(ts) {
       toCam.copy(camera.position).sub(m.position);
       const dist = toCam.length();
       toCam.normalize();
-      const sp = e.t.speed * (1 + wave * 0.06) * (slowT > 0 ? 0.35 : 1);
+      const sp = e.t.speed * (1 + wave * 0.06) * (slowT > 0 ? 0.35 : 1) * diff().speed;
       m.position.addScaledVector(toCam, sp * dt);
       const wig = (e.type === 'zip' ? 2.4 : 0.6) * (slowT > 0 ? 0.35 : 1);
       m.position.x += Math.cos(time * 2.3 + e.phase) * wig * dt;
@@ -1420,7 +1420,7 @@ function tick(ts) {
         burst(m.position, e.t.body, 10, 3);
         removeEnemy(e);
         showHitFrom(m.position);
-        hurt(e.t.dmg || (e.type === 'brute' ? 30 : 15));
+        hurt(Math.round((e.t.dmg || (e.type === 'brute' ? 30 : 15)) * diff().hurt));
         if (state !== 'play') break;
       }
     }
@@ -1671,6 +1671,8 @@ function renderSettings() {
   $('vibrate').checked = settings.get('vibrate');
   $('lefty').checked = settings.get('lefty');
   $('sens').value = settings.get('sens');
+  $('diffChoices').innerHTML = Object.entries(DIFFS).map(([id, d]) =>
+    `<button type="button" role="radio" data-d="${id}" aria-checked="${id === settings.get('diff')}">${d.label}</button>`).join('');
   $('perfChoices').innerHTML = Object.entries(PERF).map(([id, p]) =>
     `<button type="button" role="radio" data-p="${id}" aria-checked="${id === settings.get('perf')}">${p.label}</button>`).join('');
   $('sensVal').textContent = settings.get('sens').toFixed(1) + 'x';
@@ -1683,6 +1685,10 @@ $('volume').addEventListener('change', () => { initAudio(); sample('hitmarker', 
 $('sens').addEventListener('input', (e) => { settings.set('sens', +e.target.value); $('sensVal').textContent = (+e.target.value).toFixed(1) + 'x'; });
 $('vibrate').addEventListener('change', (e) => { settings.set('vibrate', e.target.checked); buzz(30); });
 $('lefty').addEventListener('change', (e) => { settings.set('lefty', e.target.checked); placeGun(); });
+$('diffChoices').addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (b) { settings.set('diff', b.dataset.d); renderSettings(); }
+});
 $('perfChoices').addEventListener('click', (e) => {
   const b = e.target.closest('button');
   if (b) { settings.set('perf', b.dataset.p); renderSettings(); }
