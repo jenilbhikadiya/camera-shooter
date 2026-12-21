@@ -436,3 +436,32 @@ body.dead #respawn.on { display: grid; }
 .finishes button[aria-checked="true"] { border-color: #fff; box-shadow: 0 0 0 3px var(--accent); }
 .finishes button.locked { filter: grayscale(.8) brightness(.45); }
 .finishes small { font-size: 12px; font-weight: 700; color: #fff; }
+
+/* where a hit came from */
+#dmgdir { position: absolute; left: 50%; top: 50%; width: 0; height: 0; }
+#dmgdir i { position: absolute; left: -120px; top: -120px; width: 240px; height: 240px; }
+#dmgdir i::before {
+  content: ""; position: absolute; inset: 0; border-radius: 50%; border: 10px solid transparent; border-top-color: #ff2d2dcc;
+  filter: drop-shadow(0 0 8px #ff2d2d); animation: dmgdir 1.1s ease-out forwards;
+}
+@keyframes dmgdir { 0% { opacity: 1; transform: scale(.9); } 100% { opacity: 0; transform: scale(1.05); } }
+
+/* top runs */
+.runs { list-style: none; padding: 0; margin: 4px 0 12px; display: grid; gap: 4px; text-align: left; }
+.runs li { display: grid; grid-template-columns: 22px auto 1fr; gap: 10px; align-items: baseline; background: #ffffff0a; border-radius: 10px; padding: 6px 10px; }
+.runs li span { color: var(--dim); font-size: 13px; }
+.runs li small { color: var(--dim); text-align: right; font-size: 12px; }
+.runs li.me { background: #ff4d2e22; box-shadow: inset 0 0 0 1px #ff4d2e88; }
+
+/* tall cards scroll from their top instead of being cut off above */
+.panel { place-items: start center; }
+.panel > * { margin-block: auto; }
+
+/* short landscape phones: keep the whole start screen on one page */
+@media (max-height: 480px) {
+  .menu .lead { display: none; }
+  .finish-label { margin: 6px 0 4px; }
+  .finishes { gap: 6px; }
+  .finishes button { width: 28px; height: 28px; }
+  .stat-row { font-size: 12px; }
+}
