@@ -37,9 +37,18 @@ export function initTag(api) {
   let countdownTimer = 0;
   let streak = 0; // your eliminations this round without being taken out
   const STREAKS = ['', '', 'Double kill', 'Triple kill', 'Multi kill', 'Unstoppable'];
+  const MODES = {
+    last: { label: 'Last standing', info: 'No respawns. The last player still standing wins.' },
+    dm: { label: 'Deathmatch', info: 'Respawn 4 seconds after you are tagged. Most tags when time runs out wins.' },
+    teams: { label: 'Teams', info: 'Red vs Blue, no friendly fire, respawns. The team with more tags wins.' },
+  };
+  const TIMES = [3, 5, 10]; // minutes
+  const RESPAWN_MS = 4000;
+  const respawns = (m) => m === 'dm' || m === 'teams';
+  let localEndAt = 0, respawnAt = 0;
 
   // Host-only state
-  const hp = { players: new Map(), lastHit: new Map(), phase: 'lobby', winner: null, startAt: 0 };
+  const hp = { players: new Map(), lastHit: new Map(), phase: 'lobby', winner: null, startAt: 0, mode: 'last', minutes: 5, endAt: 0, tick: 0 };
 
   // ---------- setup panel ----------
   let colour = 'red';
@@ -127,6 +136,9 @@ export function initTag(api) {
       phase: hp.phase,
       winner: hp.winner,
       startAt: hp.startAt,
+      mode: hp.mode,
+      minutes: hp.minutes,
+      left: hp.phase === 'play' && respawns(hp.mode) ? Math.max(0, hp.endAt - Date.now()) : 0,
       players: [...hp.players.values()],
     };
   }
@@ -137,9 +149,13 @@ export function initTag(api) {
   }
   function hostAddPlayer(id, name, col) {
     const inGame = hp.phase === 'play';
+    const counts = { A: 0, B: 0 };
+    for (const p of hp.players.values()) counts[p.team]++;
+    const late = inGame && !respawns(hp.mode);
     hp.players.set(id, {
       id, name: String(name || 'Player').slice(0, 12), colour: colourById(col).id,
-      hp: inGame ? 0 : 100, alive: !inGame, kills: 0,
+      hp: late ? 0 : 100, alive: !late, kills: 0, deaths: 0,
+      team: counts.A <= counts.B ? 'A' : 'B', // keep teams even
     });
     hostSync();
   }
@@ -162,6 +178,7 @@ export function initTag(api) {
     if (hp.phase !== 'play' || Date.now() < hp.startAt) return;
     const a = hp.players.get(from), b = hp.players.get(to);
     if (!a || !b || a === b || !a.alive || !b.alive) return;
+    if (hp.mode === 'teams' && a.team === b.team) return; // no friendly fire
     const now = Date.now();
     if (now - (hp.lastHit.get(from) || 0) < minHitGap(w)) return;
     hp.lastHit.set(from, now);
@@ -169,8 +186,17 @@ export function initTag(api) {
     b.hp = Math.max(0, b.hp - dmg);
     const ev = { t: 'event', kind: 'hit', from, to, dmg, head, w: w.id, out: b.hp === 0 };
     if (b.hp === 0) {
-      b.alive = false; a.kills++;
+      b.alive = false; a.kills++; b.deaths++;
       if (!hp.firstBlood) { hp.firstBlood = true; ev.first = true; }
+      if (respawns(hp.mode)) {
+        ev.respawnIn = RESPAWN_MS;
+        setTimeout(() => {
+          const p = hp.players.get(to);
+          if (!p || hp.phase !== 'play') return;
+          p.hp = 100; p.alive = true;
+          hostSync();
+        }, RESPAWN_MS);
+      }
     }
     net.broadcast(ev);
     onEvent(ev);
@@ -179,6 +205,21 @@ export function initTag(api) {
   }
   function hostCheckWin() {
     if (hp.phase !== 'play') return;
+    if (respawns(hp.mode)) {
+      if (Date.now() < hp.endAt && hp.players.size >= 2) return;
+      hp.phase = 'end';
+      const list = [...hp.players.values()];
+      if (hp.mode === 'teams') {
+        const t = { A: 0, B: 0 };
+        for (const p of list) t[p.team] += p.kills;
+        hp.winner = t.A === t.B ? null : t.A > t.B ? 'team:A' : 'team:B';
+      } else {
+        list.sort((x, y) => y.kills - x.kills || x.deaths - y.deaths);
+        hp.winner = list[0] && (!list[1] || list[0].kills > list[1].kills) ? list[0].id : null;
+      }
+      clearInterval(hp.tick);
+      return;
+    }
     const alive = [...hp.players.values()].filter((p) => p.alive);
     if (alive.length <= 1 && hp.players.size >= 1) {
       hp.phase = 'end';
@@ -187,8 +228,11 @@ export function initTag(api) {
   }
   function hostStart() {
     if (hp.players.size < 2) return;
-    for (const p of hp.players.values()) { p.hp = 100; p.alive = true; }
+    for (const p of hp.players.values()) { p.hp = 100; p.alive = true; p.kills = 0; p.deaths = 0; }
     hp.phase = 'play';
+    hp.endAt = Date.now() + 3200 + hp.minutes * 60000;
+    clearInterval(hp.tick);
+    if (respawns(hp.mode)) hp.tick = setInterval(() => { hostCheckWin(); if (hp.phase === 'end') hostSync(); }, 1000);
     hp.firstBlood = false;
     hp.winner = null;
     hp.startAt = Date.now() + 3200;
@@ -209,6 +253,7 @@ export function initTag(api) {
     const prev = room.phase;
     // Host clock may differ from ours: convert start time to "ms from now" once.
     room = { ...s, players: Array.isArray(s.players) ? s.players : [] };
+    if (s.left) localEndAt = Date.now() + s.left;
     if (room.phase === 'lobby') { show('lobby'); renderLobby(); }
     if (room.phase === 'play') {
       if (prev !== 'play') startPlay(isHost ? s.startAt - Date.now() : 3200);
@@ -226,6 +271,8 @@ export function initTag(api) {
     if (ev.kind !== 'hit') return;
     if (ev.out) api.feedLine(nameOf(ev.from), weaponById(ev.w).name, nameOf(ev.to), ev.head, ev.from === myId || ev.to === myId);
     if (ev.to === myId) {
+      if (ev.out) streak = 0;
+      if (ev.out && ev.respawnIn) respawnAt = Date.now() + ev.respawnIn;
       api.flash();
       api.sfx.hurt();
       api.buzz(ev.out ? [100, 60, 200] : [60, 40, 60]);
@@ -244,10 +291,38 @@ export function initTag(api) {
     }
   }
 
+  const teamTag = (p) => (room.mode === 'teams' ? `<span class="team ${p.team}">${p.team === 'A' ? 'Red' : 'Blue'}</span>` : '');
+  function renderModes() {
+    const mode = room.mode || 'last';
+    $('modeChoices').innerHTML = Object.entries(MODES).map(([id, m]) =>
+      `<button type="button" role="radio" data-m="${id}" aria-checked="${id === mode}">${m.label}</button>`).join('');
+    $('timeChoices').innerHTML = TIMES.map((t) =>
+      `<button type="button" role="radio" data-t="${t}" aria-checked="${t === (room.minutes || 5)}">${t} min</button>`).join('');
+    $('timeRow').hidden = !respawns(mode);
+    $('modeChoices').setAttribute('aria-disabled', String(!isHost));
+    $('timeChoices').setAttribute('aria-disabled', String(!isHost));
+    $('modeInfo').textContent = MODES[mode].info + (isHost ? '' : ' The host picks the mode.');
+  }
+  $('modeChoices').addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b || !isHost) return;
+    hp.mode = b.dataset.m;
+    // re-balance teams in join order when switching to Teams
+    let i = 0;
+    for (const p of hp.players.values()) p.team = i++ % 2 ? 'B' : 'A';
+    hostSync();
+  });
+  $('timeChoices').addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b || !isHost) return;
+    hp.minutes = +b.dataset.t;
+    hostSync();
+  });
   function renderLobby() {
     const list = room.players;
+    renderModes();
     $('lobbyList').innerHTML = list.map((p) =>
-      `<li><span class="dot" style="background:rgb(${colourById(p.colour).rgb})"></span>${esc(p.name)}${p.id === myId ? ' (you)' : ''}</li>`).join('');
+      `<li><span class="dot" style="background:rgb(${colourById(p.colour).rgb})"></span>${esc(p.name)}${p.id === myId ? ' (you)' : ''}${teamTag(p)}</li>`).join('');
     $('startRound').hidden = !isHost;
     $('startRound').disabled = list.length < 2;
     $('lobbyWait').textContent = isHost
@@ -264,17 +339,23 @@ export function initTag(api) {
     bar.style.width = h + '%';
     bar.classList.toggle('low', h <= 35);
     api.setLowHealth(me && me.alive ? h : 0);
-    $('hpLabel').textContent = me && !me.alive ? "You're out, spectating" : 'Your health';
+    $('hpLabel').textContent = me && !me.alive ? (respawns(room.mode) ? 'Tagged out' : "You're out, spectating") : 'Your health';
     document.body.classList.toggle('dead', !!me && !me.alive);
   }
 
   function renderEnd() {
-    const w = room.players.find((p) => p.id === room.winner);
-    $('endTitle').textContent = !w ? 'Round over' : w.id === myId ? 'You win!' : `${w.name} wins`;
+    const me = room.players.find((p) => p.id === myId);
+    if (String(room.winner).startsWith('team:')) {
+      const t = room.winner.slice(5);
+      $('endTitle').textContent = me?.team === t ? 'Your team wins!' : `${t === 'A' ? 'Red' : 'Blue'} team wins`;
+    } else {
+      const w = room.players.find((p) => p.id === room.winner);
+      $('endTitle').textContent = !w ? (respawns(room.mode) ? "It's a draw" : 'Round over') : w.id === myId ? 'You win!' : `${w.name} wins`;
+    }
     $('myStats').innerHTML = api.statsHtml();
     const sorted = [...room.players].sort((a, b) => b.kills - a.kills);
     $('endList').innerHTML = sorted.map((p) =>
-      `<li><span class="dot" style="background:rgb(${colourById(p.colour).rgb})"></span>${esc(p.name)}${p.id === myId ? ' (you)' : ''}<small>${p.kills} ${p.kills === 1 ? 'tag' : 'tags'}</small></li>`).join('');
+      `<li><span class="dot" style="background:rgb(${colourById(p.colour).rgb})"></span>${esc(p.name)}${p.id === myId ? ' (you)' : ''}${teamTag(p)}<small>${p.kills} ${p.kills === 1 ? 'tag' : 'tags'}${respawns(room.mode) ? ` · ${p.deaths || 0} out` : ''}</small></li>`).join('');
     $('nextRound').hidden = !isHost;
     $('nextRound').disabled = room.players.length < 2;
     $('endWait').textContent = isHost ? '' : 'Waiting for the host to start the next round…';
@@ -321,7 +402,8 @@ export function initTag(api) {
 
   // ---------- who is that? ----------
   function identify(person) {
-    const opponents = room.players.filter((p) => p.alive && p.id !== myId);
+    const me = room.players.find((p) => p.id === myId);
+    const opponents = room.players.filter((p) => p.alive && p.id !== myId && !(room.mode === 'teams' && me && p.team === me.team));
     if (!opponents.length) return null;
     if (opponents.length === 1) return opponents[0];
     if (!person.rgb) return null;
@@ -367,8 +449,30 @@ export function initTag(api) {
   addEventListener('resize', resize);
   resize();
 
+  function updateMatchBar() {
+    const bar = $('matchbar');
+    const timed = respawns(room.mode) && room.phase === 'play';
+    bar.classList.toggle('none', !timed);
+    if (!timed) return;
+    const left = Math.max(0, localEndAt - Date.now());
+    const m = Math.floor(left / 60000), sec = Math.floor((left % 60000) / 1000);
+    $('mtimer').textContent = `${m}:${String(sec).padStart(2, '0')}`;
+    if (room.mode === 'teams') {
+      const t = { A: 0, B: 0 };
+      for (const p of room.players) t[p.team] += p.kills;
+      $('mscore').innerHTML = `<span class="A">Red ${t.A}</span> – <span class="B">${t.B} Blue</span>`;
+    } else {
+      const top = [...room.players].sort((a, b) => b.kills - a.kills)[0];
+      $('mscore').textContent = top ? `Leader: ${top.name} (${top.kills})` : '';
+    }
+    const r = $('respawn');
+    const wait = respawnAt - Date.now();
+    r.classList.toggle('on', wait > 0);
+    if (wait > 0) r.textContent = `Respawning in ${Math.ceil(wait / 1000)}…`;
+  }
   function update(now) {
     if (!active) return;
+    updateMatchBar();
     if (now - lastDetect > 60) {
       lastDetect = now;
       try {
