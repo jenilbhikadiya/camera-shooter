@@ -363,3 +363,11 @@ body.dead #respawn.on { display: grid; }
 #qr img, #qr svg { width: 100%; height: 100%; display: block; image-rendering: pixelated; }
 #qr:empty { display: none; }
 #shareBtn { color: var(--ink); border: 1px solid #ffffff22; width: 100%; }
+
+/* pause */
+#pauseBtn {
+  pointer-events: auto; flex: none; width: 48px; border-radius: 12px; padding: 0; display: flex; gap: 5px; align-items: center; justify-content: center;
+  background: var(--hud); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+}
+#pauseBtn i { width: 5px; height: 18px; border-radius: 2px; background: #fff; }
+#pause .card .alt { width: 100%; }
