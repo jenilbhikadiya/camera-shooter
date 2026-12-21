@@ -636,3 +636,14 @@ body.shake #gl, body.shake #cam, body.shake #ov { animation: shake .32s ease-out
 #cross.lock { animation: lockOn .35s cubic-bezier(.2, 1.6, .4, 1); }
 @keyframes lockOn { from { transform: rotate(90deg) scale(1.8); } }
 @media (prefers-reduced-motion: reduce) { #cross.lock { animation: none; } }
+/* loadout: stat bars grow in, gun name slides in the direction you browse */
+.stat-row .track i { animation: growBar .6s cubic-bezier(.2, 1.2, .4, 1) both; }
+.stat-row:nth-child(2) .track i { animation-delay: .05s; } .stat-row:nth-child(3) .track i { animation-delay: .1s; }
+.stat-row:nth-child(4) .track i { animation-delay: .15s; } .stat-row:nth-child(5) .track i { animation-delay: .2s; }
+@keyframes growBar { from { width: 0; } }
+.gunhead .next { animation: fromRight .35s cubic-bezier(.2, 1.4, .4, 1); }
+.gunhead .prev { animation: fromLeft .35s cubic-bezier(.2, 1.4, .4, 1); }
+@keyframes fromRight { from { opacity: 0; transform: translateX(40px); } }
+@keyframes fromLeft { from { opacity: 0; transform: translateX(-40px); } }
+#weaponBtn.bump { animation: statBump .4s cubic-bezier(.2, 1.8, .4, 1); }
+@media (prefers-reduced-motion: reduce) { .stat-row .track i, .gunhead .next, .gunhead .prev, #weaponBtn.bump { animation: none; } }

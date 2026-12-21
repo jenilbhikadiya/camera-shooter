@@ -290,6 +290,7 @@ function selectWeapon(w) {
   sfx.swap();
   showGun();
   $('weaponBtn').innerHTML = `<b>${w.name}</b><span>${w.kind}</span>`;
+  bumpEl($('weaponBtn'));
   updateHud();
   renderLoadout();
 }
@@ -1650,6 +1651,8 @@ function cycleWeapon(step) {
   selectWeapon(WEAPONS[(WEAPONS.indexOf(weapon) + step + WEAPONS.length) % WEAPONS.length]);
   pvSpin = 1;
   renderLoadout();
+  const head = $('gunName').parentElement;
+  head.classList.remove('next', 'prev'); void head.offsetWidth; head.classList.add(step > 0 ? 'next' : 'prev');
 }
 function renderFinishes() {
   const lv = progress.info().level, cur = progress.finish();
