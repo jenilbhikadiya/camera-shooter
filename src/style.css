@@ -480,3 +480,4 @@ body.dead #respawn.on { display: grid; }
 .daily li.done span { color: #3ee08f; }
 .daily li.done .bar i { background: #3ee08f; }
 .menu-row .small { padding-inline: 8px; white-space: nowrap; font-size: 15px; }
+#settings .setrow + .label, #settings .note + .label { margin-top: 14px; }

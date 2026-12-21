@@ -4,7 +4,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { initTag } from './tag.js';
 import { WEAPONS, weaponById } from './weapons.js';
 import { CHOICES, getOrientation, setOrientation } from './orientation.js';
-import { settings, CROSS_COLOURS } from './settings.js';
+import { settings, CROSS_COLOURS, PERF, perf } from './settings.js';
 import { progress, FINISHES } from './progress.js';
 import { daily, REWARD } from './daily.js';
 
@@ -23,7 +23,7 @@ const D2R = Math.PI / 180;
 // ---------- renderer & scenes ----------
 const canvas = $('gl');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setPixelRatio(Math.min(devicePixelRatio, perf().ratio));
 renderer.autoClear = false;
 renderer.setClearColor(0x000000, 0);
 
@@ -55,6 +55,11 @@ function resize() {
   placeGun();
 }
 addEventListener('resize', resize);
+settings.onChange((k) => {
+  if (k !== 'perf') return;
+  renderer.setPixelRatio(Math.min(devicePixelRatio, perf().ratio));
+  resize();
+});
 
 // ---------- helpers for blocky models ----------
 const boxGeo = new THREE.BoxGeometry(1, 1, 1);
@@ -1347,7 +1352,12 @@ function reloadPose(w, t) {
 // ---------- main loop ----------
 const timer = new THREE.Timer();
 const toCam = new THREE.Vector3();
+let lastFrame = 0;
 function tick(ts) {
+  // Battery saver: draw at most ~30 frames a second.
+  const cap = perf().fps;
+  if (cap < 60 && ts - lastFrame < 1000 / cap - 4) { requestAnimationFrame(tick); return; }
+  lastFrame = ts;
   timer.update(ts);
   const dt = Math.min(timer.getDelta(), 0.05);
   const time = timer.getElapsed();
@@ -1636,6 +1646,8 @@ function renderSettings() {
   $('vibrate').checked = settings.get('vibrate');
   $('lefty').checked = settings.get('lefty');
   $('sens').value = settings.get('sens');
+  $('perfChoices').innerHTML = Object.entries(PERF).map(([id, p]) =>
+    `<button type="button" role="radio" data-p="${id}" aria-checked="${id === settings.get('perf')}">${p.label}</button>`).join('');
   $('sensVal').textContent = settings.get('sens').toFixed(1) + 'x';
   const cur = settings.get('cross');
   $('crossChoices').innerHTML = Object.entries(CROSS_COLOURS).map(([id, c]) =>
@@ -1646,6 +1658,10 @@ $('volume').addEventListener('change', () => { initAudio(); sample('hitmarker', 
 $('sens').addEventListener('input', (e) => { settings.set('sens', +e.target.value); $('sensVal').textContent = (+e.target.value).toFixed(1) + 'x'; });
 $('vibrate').addEventListener('change', (e) => { settings.set('vibrate', e.target.checked); buzz(30); });
 $('lefty').addEventListener('change', (e) => { settings.set('lefty', e.target.checked); placeGun(); });
+$('perfChoices').addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (b) { settings.set('perf', b.dataset.p); renderSettings(); }
+});
 $('crossChoices').addEventListener('click', (e) => {
   const b = e.target.closest('button');
   if (b) { settings.set('cross', b.dataset.c); renderSettings(); }

@@ -9,6 +9,7 @@
 import { loadVision, detectPeople, COLOURS, colourById, colourDistance } from './vision.js';
 import { hostRoom, joinRoom } from './net.js';
 import { weaponById, minHitGap } from './weapons.js';
+import { perf } from './settings.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -526,7 +527,7 @@ export function initTag(api) {
   function update(now) {
     if (!active) return;
     updateMatchBar();
-    if (now - lastDetect > 60) {
+    if (now - lastDetect > perf().detect) {
       lastDetect = now;
       try {
         const found = detectPeople(api.video, now);
