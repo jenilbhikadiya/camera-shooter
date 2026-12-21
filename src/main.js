@@ -722,8 +722,16 @@ const PICKUP_LIFE = 9;
 const pickups = [];
 const pickupRoots = [];
 let powerT = 0, slowT = 0;
+const haloMats = new Map();
 function makePickupMesh(t) {
   const g = new THREE.Group();
+  if (!haloMats.has(t.mark)) {
+    haloMats.set(t.mark, new THREE.SpriteMaterial({ map: flashTex, color: t.mark, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.7 }));
+  }
+  const halo = new THREE.Sprite(haloMats.get(t.mark));
+  halo.scale.setScalar(1.6);
+  g.userData.halo = halo;
+  g.add(halo);
   block(g, t.body, 0.5, 0.5, 0.5, 0, 0, 0);
   // a glowing plus on every face
   for (const [a, b, c] of [[0.36, 0.12, 0.53], [0.12, 0.36, 0.53], [0.53, 0.12, 0.36], [0.53, 0.36, 0.12], [0.12, 0.53, 0.36], [0.36, 0.53, 0.12]]) {
@@ -778,6 +786,8 @@ function updatePickups(dt, time) {
     m.rotation.y += dt * 1.6;
     m.rotation.x = Math.sin(time * 1.3) * 0.3;
     m.position.y = p.y + Math.sin(time * 2.2) * 0.15;
+    m.userData.halo.scale.setScalar(1.4 + Math.sin(time * 5) * 0.25); // pulsing glow
+    m.userData.halo.material.rotation = time;
     // blink for the last few seconds
     m.visible = p.age < PICKUP_LIFE - 2.5 || Math.floor(p.age * 8) % 2 === 0;
     if (p.age > PICKUP_LIFE) removePickup(p);
@@ -1880,6 +1890,17 @@ const tag = initTag({
     }
   },
   challenge,
+  /** Big animated countdown number in the middle of the screen. */
+  count(text, go = false) {
+    const c = $('count');
+    c.textContent = text;
+    c.className = '';
+    void c.offsetWidth;
+    c.className = go ? 'on go' : 'on';
+    tone(go ? 880 : 520, go ? 1320 : 520, 0.12, 'square', 0.06);
+    buzz(go ? [30, 40, 30] : 15);
+    if (go) fxRing(innerWidth / 2, innerHeight / 2, '#3ee08f', 3);
+  },
   setLowHealth,
   awardXp,
 });
