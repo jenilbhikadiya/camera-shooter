@@ -1,7 +1,14 @@
 // Player settings kept on this phone: sound, vibration, handedness, crosshair colour.
 
 const KEY = 'camshooter.settings';
-const DEFAULTS = { volume: 0.8, vibrate: true, lefty: false, cross: 'white', sens: 1 };
+const DEFAULTS = { volume: 0.8, vibrate: true, lefty: false, cross: 'white', sens: 1, perf: 'balanced' };
+// Graphics presets: render resolution, body-tracking interval (ms) and frame rate cap.
+export const PERF = {
+  high: { label: 'High', ratio: 2, detect: 60, fps: 60 },
+  balanced: { label: 'Balanced', ratio: 1.5, detect: 80, fps: 60 },
+  saver: { label: 'Battery saver', ratio: 1, detect: 130, fps: 30 },
+};
+export const perf = () => PERF[values.perf] || PERF.balanced;
 export const CROSS_COLOURS = { white: '#ffffff', green: '#3ee08f', yellow: '#ffd23f', cyan: '#3fd8ff', pink: '#ff5fa2' };
 
 let values = { ...DEFAULTS };
