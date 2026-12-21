@@ -397,3 +397,17 @@ body.dead #respawn.on { display: grid; }
 #tips i.down::after { bottom: 100%; border-bottom-color: #ffd23f; }
 @keyframes tipsPulse { 50% { opacity: .5; } }
 @media (max-height: 420px) { .tips-card { padding: 10px 14px; } .tips-card p { font-size: 13px; margin: 3px 0; } }
+
+/* narrow portrait screens: Reload sits above Fire so the bottom row fits */
+@media (max-width: 480px) {
+  .bottom { gap: 8px; }
+  .ammo { white-space: nowrap; padding: 6px 10px; }
+  .ammo b { font-size: 22px; }
+  .weapon { padding: 6px 9px; }
+  .weapon::after { font-size: 10px; }
+  #recal, #leaveGame { padding: 10px 11px; }
+  #reloadBtn { position: absolute; right: 12px; bottom: 96px; width: 60px; height: 60px; font-size: 12px; }
+  body.lefty #reloadBtn { right: auto; left: 12px; }
+  #scopeBtn { position: absolute; right: 80px; bottom: 96px; }
+  body.lefty #scopeBtn { right: auto; left: 80px; }
+}
