@@ -371,3 +371,9 @@ body.dead #respawn.on { display: grid; }
 }
 #pauseBtn i { width: 5px; height: 18px; border-radius: 2px; background: #fff; }
 #pause .card .alt { width: 100%; }
+
+/* power-ups (solo) */
+#buffs { display: flex; flex-direction: column; gap: 4px; justify-content: center; }
+.buff { font-size: 13px; font-weight: 700; padding: 4px 10px; border-radius: 10px; background: var(--hud); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.buff.power { color: #ff8a5c; box-shadow: inset 0 0 0 1px #ff5a3688; }
+.buff.slow { color: #8fd3ff; box-shadow: inset 0 0 0 1px #4db8ff88; }
