@@ -44,6 +44,7 @@ export function initTag(api) {
   };
   const TIMES = [3, 5, 10]; // minutes
   const RESPAWN_MS = 4000;
+  const winsTag = (p) => (p.wins ? `<small>${p.wins} ${p.wins === 1 ? 'win' : 'wins'}</small>` : '');
   const respawns = (m) => m === 'dm' || m === 'teams';
   let localEndAt = 0, respawnAt = 0;
 
@@ -191,7 +192,7 @@ export function initTag(api) {
     const late = inGame && !respawns(hp.mode);
     hp.players.set(id, {
       id, name: String(name || 'Player').slice(0, 12), colour: colourById(col).id,
-      hp: late ? 0 : 100, alive: !late, kills: 0, deaths: 0,
+      hp: late ? 0 : 100, alive: !late, kills: 0, deaths: 0, wins: 0,
       team: counts.A <= counts.B ? 'A' : 'B', // keep teams even
     });
     hostSync();
@@ -254,6 +255,7 @@ export function initTag(api) {
         list.sort((x, y) => y.kills - x.kills || x.deaths - y.deaths);
         hp.winner = list[0] && (!list[1] || list[0].kills > list[1].kills) ? list[0].id : null;
       }
+      creditWin();
       clearInterval(hp.tick);
       return;
     }
@@ -261,6 +263,14 @@ export function initTag(api) {
     if (alive.length <= 1 && hp.players.size >= 1) {
       hp.phase = 'end';
       hp.winner = alive[0]?.id || null;
+      creditWin();
+    }
+  }
+  /** Round wins add up for as long as the room stays open. */
+  function creditWin() {
+    const w = String(hp.winner);
+    for (const p of hp.players.values()) {
+      if (p.id === hp.winner || (w.startsWith('team:') && p.team === w.slice(5))) p.wins = (p.wins || 0) + 1;
     }
   }
   function hostStart() {
@@ -359,7 +369,7 @@ export function initTag(api) {
     const list = room.players;
     renderModes();
     $('lobbyList').innerHTML = list.map((p) =>
-      `<li><span class="dot" style="background:rgb(${colourById(p.colour).rgb})"></span>${esc(p.name)}${p.id === myId ? ' (you)' : ''}${teamTag(p)}</li>`).join('');
+      `<li><span class="dot" style="background:rgb(${colourById(p.colour).rgb})"></span>${esc(p.name)}${p.id === myId ? ' (you)' : ''}${teamTag(p)}${winsTag(p)}</li>`).join('');
     $('startRound').hidden = !isHost;
     $('startRound').disabled = list.length < 2;
     $('lobbyWait').textContent = isHost
@@ -392,7 +402,7 @@ export function initTag(api) {
     $('myStats').innerHTML = api.statsHtml();
     const sorted = [...room.players].sort((a, b) => b.kills - a.kills);
     $('endList').innerHTML = sorted.map((p) =>
-      `<li><span class="dot" style="background:rgb(${colourById(p.colour).rgb})"></span>${esc(p.name)}${p.id === myId ? ' (you)' : ''}${teamTag(p)}<small>${p.kills} ${p.kills === 1 ? 'tag' : 'tags'}${respawns(room.mode) ? ` · ${p.deaths || 0} out` : ''}</small></li>`).join('');
+      `<li><span class="dot" style="background:rgb(${colourById(p.colour).rgb})"></span>${esc(p.name)}${p.id === myId ? ' (you)' : ''}${teamTag(p)}<small>${p.kills} ${p.kills === 1 ? 'tag' : 'tags'}${respawns(room.mode) ? ` · ${p.deaths || 0} out` : ''}${p.wins ? ` · ${p.wins} ${p.wins === 1 ? 'win' : 'wins'}` : ''}</small></li>`).join('');
     $('nextRound').hidden = !isHost;
     $('nextRound').disabled = room.players.length < 2;
     $('endWait').textContent = isHost ? '' : 'Waiting for the host to start the next round…';
