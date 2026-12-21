@@ -1,7 +1,7 @@
 // Player settings kept on this phone: sound, vibration, handedness, crosshair colour.
 
 const KEY = 'camshooter.settings';
-const DEFAULTS = { volume: 0.8, vibrate: true, lefty: false, cross: 'white' };
+const DEFAULTS = { volume: 0.8, vibrate: true, lefty: false, cross: 'white', sens: 1 };
 export const CROSS_COLOURS = { white: '#ffffff', green: '#3ee08f', yellow: '#ffd23f', cyan: '#3fd8ff', pink: '#ff5fa2' };
 
 let values = { ...DEFAULTS };

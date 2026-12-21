@@ -554,15 +554,15 @@ canvas.addEventListener('pointerdown', (e) => {
 addEventListener('pointermove', (e) => {
   if (state !== 'play' || mode === 'tag') return;
   if (locked) {
-    aim.yaw -= e.movementX * 0.0025;
-    aim.pitch -= e.movementY * 0.0025;
+    aim.yaw -= e.movementX * 0.0025 * settings.get('sens');
+    aim.pitch -= e.movementY * 0.0025 * settings.get('sens');
     return;
   }
   if (!drag || drag.id !== e.pointerId) return;
   const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
   drag.x = e.clientX; drag.y = e.clientY;
   if (Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > 8) drag.moved = true;
-  const k = (camera.fov * D2R) / innerHeight;
+  const k = (camera.fov * D2R) / innerHeight * settings.get('sens');
   if (aim.sensors) {
     aim.yawOffset += dx * k; // drag to turn on top of motion aim
   } else {
@@ -1006,6 +1006,15 @@ async function begin(e) {
   $('hud').hidden = false;
   state = 'play';
   btn.disabled = false;
+  if (showTips('solo', isMouse)) {
+    state = 'paused';
+    if (document.pointerLockElement) document.exitPointerLock?.(); // free the mouse to close the tips
+    await tipsClosed();
+    if (state !== 'paused' || mode !== 'solo') return;
+    if (isMouse && !aim.sensors) { try { await canvas.requestPointerLock?.(); } catch { /* drag instead */ } }
+    timer.update(performance.now());
+    state = 'play';
+  }
   callout('Wave 1', hasCamera ? 'Look around for drones' : 'Practice room');
   setTimeout(() => {
     if (state === 'play' && !aim.sensors) toast(isMouse ? 'Move mouse or drag to aim' : 'Drag to aim, tap to shoot');
@@ -1013,6 +1022,58 @@ async function begin(e) {
 }
 $('start').addEventListener('click', begin);
 $('again').addEventListener('click', begin);
+
+// ---------- first-run tips ----------
+// The first time you play each mode, label the controls once.
+let tipsDone = null;
+function tipsClosed() { return new Promise((ok) => { tipsDone = ok; }); }
+function showTips(kind, isMouse = false) {
+  const key = 'camshooter.tips.' + kind;
+  try { if (localStorage.getItem(key)) return false; localStorage.setItem(key, '1'); } catch { return false; }
+  const box = $('tips');
+  const lines = kind === 'solo'
+    ? [isMouse ? 'Move the mouse to aim, click or Space to shoot.' : 'Move your phone to aim (or drag), tap to shoot.',
+       'Stop the drones before they reach you. Red arrows point to drones off screen.',
+       'Shoot the glowing crates they drop for health and power-ups.']
+    : ['Point your phone at another player and fire. Headshots do more damage.',
+       'Brackets show who the camera sees, with their name and health.',
+       'Keep moving: they are aiming at you too.'];
+  box.innerHTML = `<div class="tips-card"><b>${kind === 'solo' ? 'How to play' : 'Laser tag'}</b>${lines.map((l) => `<p>${l}</p>`).join('')}<span>Tap anywhere to start</span></div>`;
+  const labels = [['fire', 'Hold to fire'], ['reloadBtn', 'Reload'], ['weaponBtn', 'Switch gun'], ['scopeBtn', 'Scope'], [kind === 'solo' ? 'pauseBtn' : 'leaveGame', kind === 'solo' ? 'Pause' : 'Leave']];
+  box.hidden = false;
+  const placed = [];
+  for (const [id, text] of labels) {
+    const r = $(id).getBoundingClientRect();
+    if (!r.width) continue;
+    const t = document.createElement('i');
+    t.textContent = text;
+    const top = r.top > innerHeight / 2;
+    t.className = top ? 'up' : 'down';
+    t.style.left = Math.min(innerWidth - 70, Math.max(70, r.left + r.width / 2)) + 'px';
+    let y = top ? r.top - 8 : r.bottom + 8;
+    t.style.top = y + 'px';
+    box.append(t);
+    // stack labels that would overlap one already placed
+    for (let n = 0; n < 4; n++) {
+      const me = t.getBoundingClientRect();
+      const hit = placed.some((o) => me.left < o.right + 4 && me.right > o.left - 4 && me.top < o.bottom + 4 && me.bottom > o.top - 4);
+      if (!hit) break;
+      y += top ? -(me.height + 6) : me.height + 6;
+      t.style.top = y + 'px';
+    }
+    placed.push(t.getBoundingClientRect());
+  }
+  const close = () => {
+    box.hidden = true;
+    box.removeEventListener('pointerdown', close);
+    clearTimeout(auto);
+    tipsDone?.(); tipsDone = null;
+  };
+  // laser tag keeps running underneath, so the tips close on their own there
+  const auto = kind === 'tag' ? setTimeout(close, 7000) : 0;
+  setTimeout(() => box.addEventListener('pointerdown', close), 300);
+  return true;
+}
 
 // ---------- pause (solo) ----------
 function pauseGame() {
@@ -1036,6 +1097,7 @@ async function resumeGame() {
   state = 'play';
 }
 function quitToMenu() {
+  $('tips').hidden = true;
   for (const e of [...enemies]) removeEnemy(e);
   clearPickups();
   setLowHealth(0);
@@ -1431,12 +1493,15 @@ function renderSettings() {
   $('volume').value = settings.get('volume');
   $('vibrate').checked = settings.get('vibrate');
   $('lefty').checked = settings.get('lefty');
+  $('sens').value = settings.get('sens');
+  $('sensVal').textContent = settings.get('sens').toFixed(1) + 'x';
   const cur = settings.get('cross');
   $('crossChoices').innerHTML = Object.entries(CROSS_COLOURS).map(([id, c]) =>
     `<button type="button" role="radio" aria-label="${id}" data-c="${id}" aria-checked="${id === cur}" style="background:${c}"></button>`).join('');
 }
 $('volume').addEventListener('input', (e) => settings.set('volume', +e.target.value));
 $('volume').addEventListener('change', () => { initAudio(); sample('hitmarker', { vol: 0.8 }); });
+$('sens').addEventListener('input', (e) => { settings.set('sens', +e.target.value); $('sensVal').textContent = (+e.target.value).toFixed(1) + 'x'; });
 $('vibrate').addEventListener('change', (e) => { settings.set('vibrate', e.target.checked); buzz(30); });
 $('lefty').addEventListener('change', (e) => { settings.set('lefty', e.target.checked); placeGun(); });
 $('crossChoices').addEventListener('click', (e) => {
@@ -1491,6 +1556,7 @@ const tag = initTag({
     $('hud').hidden = false;
     state = 'play';
     updateHud();
+    showTips('tag');
   },
   pausePlay() {
     state = 'paused';
