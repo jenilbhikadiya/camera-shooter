@@ -218,3 +218,39 @@ body.dead #cam { filter: grayscale(1) brightness(.7); }
 }
 #rotate[hidden] { display: none; }
 #rotate .alt { width: auto; padding: 0 20px; margin-top: 14px; justify-self: center; }
+
+/* ---------- start screen & loadout ---------- */
+.menu { background: radial-gradient(120% 90% at 70% 40%, rgba(255, 77, 46, .18), transparent 60%), linear-gradient(160deg, rgba(10, 12, 18, .82), rgba(10, 12, 18, .95)); }
+.menu-wrap { width: min(980px, 100%); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 28px; align-items: center; }
+.menu-main { display: grid; gap: 0; }
+.title { font-size: clamp(40px, 7vw, 64px); line-height: 1; margin: 0 0 10px; color: #fff; }
+.menu .lead { max-width: 34ch; }
+.menu-row { display: flex; gap: 8px; margin-top: 10px; }
+.menu-row .small { flex: 1; color: var(--ink); border: 1px solid #ffffff22; }
+.loadout { background: rgba(255, 255, 255, .04); border: 1px solid #ffffff14; border-radius: 22px; padding: 14px 16px 16px; }
+#preview { width: 100%; aspect-ratio: 16 / 7; display: block; }
+.gunhead { display: grid; grid-template-columns: 48px minmax(0, 1fr) 48px; align-items: center; text-align: center; margin: 4px 0 10px; }
+.gunhead b { display: block; font-size: 26px; line-height: 1.1; }
+.gunhead span { color: var(--dim); font-size: 14px; }
+.arrow { height: 48px; border-radius: 12px; background: #ffffff10; font-size: 30px; line-height: 1; }
+.arrow:active { background: #ffffff22; }
+.stats { display: grid; gap: 7px; }
+.stat-row { display: grid; grid-template-columns: 96px minmax(0, 1fr) 46px; gap: 10px; align-items: center; font-size: 13px; color: var(--dim); }
+.stat-row .track { height: 8px; border-radius: 5px; background: #ffffff14; overflow: hidden; }
+.stat-row .track i { display: block; height: 100%; border-radius: 5px; background: linear-gradient(90deg, #ff8a3d, var(--accent)); transition: width .3s; }
+.stat-row b { color: var(--ink); text-align: end; font-variant-numeric: tabular-nums; }
+@media (max-width: 760px), (orientation: portrait) {
+  .menu-wrap { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .loadout { order: -1; padding: 8px 12px 12px; }
+  #preview { aspect-ratio: 16 / 6; }
+}
+@media (max-height: 480px) {
+  .title { font-size: 38px; }
+  .menu .lead { margin-bottom: 10px; font-size: 15px; }
+  .big { min-height: 48px; }
+  .alt { min-height: 42px; margin-top: 8px; }
+  #preview { aspect-ratio: 16 / 5; }
+  .gunhead b { font-size: 21px; }
+  .stats { gap: 4px; }
+  .menu .note, .menu .best { display: none; }
+}
