@@ -5,6 +5,7 @@ import { initTag } from './tag.js';
 import { WEAPONS, weaponById } from './weapons.js';
 import { CHOICES, getOrientation, setOrientation } from './orientation.js';
 import { settings, CROSS_COLOURS } from './settings.js';
+import { progress, FINISHES } from './progress.js';
 
 // ---------------------------------------------------------------------------
 // Camera shooter: an AR arcade shooter.
@@ -120,6 +121,7 @@ function loadGun(w) {
         }
       }
     });
+    applyFinish(model, progress.finish());
     model.rotation.y = w.rotY;
     const holder = new THREE.Group();
     holder.add(model);
@@ -144,6 +146,25 @@ function loadGun(w) {
     });
     if (weapon.id === w.id) showGun();
   }, undefined, (e) => console.warn('Gun model failed to load, using the simple gun:', e));
+}
+/** Repaints a gun with a finish from progress.js (all guns share materials with their previews). */
+function applyFinish(root, f) {
+  root.traverse((o) => {
+    if (!o.isMesh) return;
+    for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
+      const n = (m.name || '').toLowerCase();
+      if (n.includes('glass') || n.includes('lens')) continue;
+      if (!m.userData.orig) m.userData.orig = { color: m.color.clone(), metalness: m.metalness, roughness: m.roughness };
+      const o0 = m.userData.orig;
+      m.color.copy(o0.color); m.metalness = o0.metalness; m.roughness = o0.roughness;
+      if (!f.tint || (n.includes('wood') && !f.gold)) continue;
+      const tint = new THREE.Color(f.tint);
+      if (m.map) m.color.copy(tint).multiplyScalar(f.gold ? 2.6 : 2.2); // textured: tint the texture
+      else m.color.lerp(tint, f.gold ? 0.92 : 0.78);
+      if (f.gold) { m.metalness = 1; m.roughness = 0.28; }
+      else { m.metalness = Math.min(m.metalness, 0.35); m.roughness = Math.max(m.roughness, 0.55); } // painted, not bare metal
+    }
+  });
 }
 function isShown(o) {
   for (let n = o; n; n = n.parent) if (!n.visible) return false;
@@ -974,6 +995,7 @@ function gameOver() {
   $('final').textContent = score;
   $('soloStats').innerHTML = statsHtml();
   $('finalWave').textContent = wave;
+  $('soloXp').innerHTML = awardXp(stats.kills * 10 + stats.heads * 5 + (wave - 1) * 50);
   $('hud').hidden = true;
   $('over').hidden = false;
 }
@@ -1445,6 +1467,42 @@ function cycleWeapon(step) {
   pvSpin = 1;
   renderLoadout();
 }
+function renderFinishes() {
+  const lv = progress.info().level, cur = progress.finish();
+  $('finishName').textContent = cur.name;
+  $('finishes').innerHTML = FINISHES.map((f) => {
+    const locked = f.level > lv;
+    return `<button type="button" role="radio" data-f="${f.id}" aria-checked="${f.id === cur.id}" aria-label="${f.name}${locked ? `, unlocks at level ${f.level}` : ''}"${locked ? ' class="locked"' : ''} style="background:${f.swatch}">${locked ? `<small>${f.level}</small>` : ''}</button>`;
+  }).join('');
+}
+$('finishes').addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  const f = FINISHES.find((x) => x.id === b.dataset.f);
+  if (f.level > progress.info().level) { $('finishName').textContent = `${f.name} · unlocks at level ${f.level}`; return; }
+  progress.setFinish(f.id);
+  for (const gm of gunModels.values()) if (gm) applyFinish(gm.root, f);
+  pvSpin = 1;
+  renderFinishes();
+});
+function renderLevel() {
+  const { level, into, need } = progress.info();
+  $('lvlNum').textContent = level;
+  $('lvlBar').style.width = (into / need * 100) + '%';
+  $('lvlXp').textContent = `${into} / ${need} XP`;
+  renderFinishes();
+}
+/** Awards XP and returns the little summary shown on end screens. */
+function awardXp(amount) {
+  const r = progress.add(amount);
+  renderLevel();
+  const up = r.after.level > r.before.level;
+  const pct = (r.after.into / r.after.need) * 100;
+  return `<div class="xpgain${up ? ' up' : ''}"><div class="xprow"><b>+${r.gained} XP</b><span>Level ${r.after.level}</span></div>`
+    + `<div class="bar"><i style="width:${pct}%"></i></div>`
+    + (up ? `<p>Level up!${r.unlocked.length ? ` New finish: ${r.unlocked.map((f) => f.name).join(', ')}` : ''}</p>` : '')
+    + '</div>';
+}
 $('prevGun').addEventListener('click', () => cycleWeapon(-1));
 $('nextGun').addEventListener('click', () => cycleWeapon(1));
 function updatePreview(dt, time) {
@@ -1476,6 +1534,7 @@ function updatePreview(dt, time) {
   pvRenderer.render(pvScene, pvCam);
 }
 renderLoadout();
+renderLevel();
 
 // ---------- settings ----------
 function renderOrientation() {
@@ -1582,4 +1641,5 @@ const tag = initTag({
     feedback.hit(out ? 'kill' : head ? 'head' : 'hit', dmg);
   },
   setLowHealth,
+  awardXp,
 });

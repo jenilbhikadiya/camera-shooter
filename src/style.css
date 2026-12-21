@@ -411,3 +411,28 @@ body.dead #respawn.on { display: grid; }
   #scopeBtn { position: absolute; right: 80px; bottom: 96px; }
   body.lefty #scopeBtn { right: auto; left: 80px; }
 }
+
+/* level and XP */
+.lvl { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; margin: 10px 0 0; font-size: 14px; }
+.lvl b { white-space: nowrap; }
+.lvl .bar { margin: 0; height: 8px; }
+.lvl .bar i, .xpgain .bar i { background: linear-gradient(90deg, #ffd23f, #ff8a3d); }
+.lvl > span { color: var(--dim); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.xpgain { background: #ffffff0d; border-radius: 12px; padding: 10px 12px; margin: 0 0 12px; text-align: left; }
+.xprow { display: flex; justify-content: space-between; align-items: baseline; }
+.xprow b { color: #ffd23f; font-size: 18px; }
+.xprow span { color: var(--dim); font-size: 14px; }
+.xpgain .bar i { animation: xpfill 1s ease-out; }
+.xpgain p { margin: 8px 0 0; font-weight: 700; color: #ffd23f; }
+.xpgain.up { box-shadow: inset 0 0 0 1px #ffd23f88; }
+@keyframes xpfill { from { width: 0; } }
+@media (prefers-reduced-motion: reduce) { .xpgain .bar i { animation: none; } }
+
+/* gun finishes */
+.finish-label { margin: 10px 0 6px; font-size: 13px; color: var(--dim); }
+.finish-label b { color: var(--ink); margin-inline-start: 4px; }
+.finishes { display: flex; gap: 8px; flex-wrap: wrap; }
+.finishes button { width: 34px; height: 34px; min-height: 0; padding: 0; border-radius: 50%; border: 2px solid #ffffff30; position: relative; display: grid; place-items: center; }
+.finishes button[aria-checked="true"] { border-color: #fff; box-shadow: 0 0 0 3px var(--accent); }
+.finishes button.locked { filter: grayscale(.8) brightness(.45); }
+.finishes small { font-size: 12px; font-weight: 700; color: #fff; }

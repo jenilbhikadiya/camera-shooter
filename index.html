@@ -82,6 +82,11 @@
           <button id="settingsBtn" class="small">Settings</button>
         </div>
         <p id="note" class="note"></p>
+        <div class="lvl" aria-label="Your level">
+          <b>Level <span id="lvlNum">1</span></b>
+          <div class="bar"><i id="lvlBar"></i></div>
+          <span id="lvlXp">0 / 300 XP</span>
+        </div>
         <p class="best">Best solo score <b id="best">0</b></p>
       </div>
       <div class="loadout" aria-label="Your gun">
@@ -92,6 +97,8 @@
           <button id="nextGun" class="arrow" aria-label="Next gun">&rsaquo;</button>
         </div>
         <div id="gunStats" class="stats"></div>
+        <p class="finish-label">Finish <b id="finishName">Factory</b></p>
+        <div id="finishes" class="finishes" role="radiogroup" aria-label="Gun finish"></div>
       </div>
     </div>
   </section>
@@ -163,6 +170,7 @@
     <div class="card">
       <h1 id="endTitle">Game over</h1>
       <div id="myStats" class="mystats"></div>
+      <div id="tagXp"></div>
       <ul id="endList" class="players"></ul>
       <button id="nextRound" class="big">Next round</button>
       <p id="endWait" class="note"></p>
@@ -193,6 +201,7 @@
       <h1>Overrun</h1>
       <p class="lead">You scored <b id="final">0</b> and reached wave <b id="finalWave">1</b>.</p>
       <div id="soloStats" class="mystats"></div>
+      <div id="soloXp"></div>
       <button id="again" class="big">Play again</button>
       <button id="overMenu" class="link">Main menu</button>
     </div>
