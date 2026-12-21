@@ -711,9 +711,7 @@ function fire() {
   flashMesh.visible = true;
   flashMesh.material.rotation = Math.random() * Math.PI;
   flashMesh.scale.setScalar((0.11 + Math.random() * 0.05) * (weapon.sound === 'sniper' ? 1.7 : weapon.sound === 'pistol' ? 0.7 : 1));
-  const cross = $('cross');
-  cross.classList.remove('kick'); void cross.offsetWidth; cross.classList.add('kick');
-  setTimeout(() => cross.classList.remove('kick'), 90);
+  spread = Math.min(1, spread + (weapon.auto ? 0.22 : 0.6));
 
   if (mode === 'tag') {
     tag.shoot(weapon);
@@ -734,7 +732,7 @@ function fire() {
     end = hits[0].point;
     let o = hits[0].object;
     while (o && !o.userData.enemy) o = o.parent;
-    if (o) damage(o.userData.enemy, end);
+    if (o) damage(o.userData.enemy, end, hits[0].object === o.children[2]); // the glowing eye is the weak spot
   } else {
     end = ray.ray.at(30, new THREE.Vector3());
   }
@@ -748,15 +746,17 @@ function fire() {
   updateHud();
 }
 
-function damage(e, point) {
-  e.hp -= weapon.body;
+function damage(e, point, head = false) {
+  const dmg = head ? weapon.head : weapon.body;
+  e.hp -= dmg;
   e.hitT = 0.12;
   sfx.hit();
   burst(point, e.t.body, 3, 2);
-  const cross = $('cross');
-  cross.classList.add('hitmark');
-  setTimeout(() => cross.classList.remove('hitmark'), 120);
-  if (e.hp <= 0) {
+  const sp = tmpV.copy(point).project(camera);
+  const killed = e.hp <= 0;
+  feedback.hit(killed ? 'kill' : head ? 'head' : 'hit', dmg,
+    (sp.x + 1) / 2 * innerWidth, (1 - sp.y) / 2 * innerHeight);
+  if (killed) {
     combo = comboT > 0 ? combo + 1 : 1;
     comboT = 2.2;
     const mult = Math.min(combo, 5);
@@ -845,6 +845,7 @@ function updateHud() {
   const bar = $('hp');
   bar.style.width = hp + '%';
   bar.classList.toggle('low', hp <= 35);
+  setLowHealth(hp);
 }
 
 function resetGame() {
@@ -856,6 +857,7 @@ function resetGame() {
 
 function gameOver() {
   state = 'over';
+  setLowHealth(0);
   if (document.pointerLockElement) document.exitPointerLock?.();
   if (score > best) {
     best = score;
@@ -938,6 +940,59 @@ function updateArrows() {
     if (++n >= 10) break;
   }
   for (let i = n; i < arrowEls.length; i++) arrowEls[i].style.display = 'none';
+}
+
+// ---------- hit feedback, scope, low health ----------
+let spread = 0;
+const feedback = {
+  /** X hit marker at the crosshair plus a floating damage number. */
+  hit(kind, dmg, x = innerWidth / 2, y = innerHeight / 2) {
+    const hx = $('hitx');
+    hx.className = '';
+    void hx.offsetWidth;
+    hx.className = 'on ' + kind;
+    const b = document.createElement('b');
+    b.className = kind;
+    b.textContent = kind === 'kill' ? `−${dmg} ✕` : kind === 'head' ? `−${dmg} headshot` : `−${dmg}`;
+    b.style.left = (x + (Math.random() - 0.5) * 30) + 'px';
+    b.style.top = (y - 30) + 'px';
+    $('dmgs').appendChild(b);
+    setTimeout(() => b.remove(), 800);
+  },
+};
+let scoped = false;
+function setScope(on) {
+  on = !!on && !!weapon.scope && state === 'play' && reloading <= 0;
+  if (on === scoped) return;
+  scoped = on;
+  document.body.classList.toggle('scoped', on);
+  document.documentElement.style.setProperty('--zoom', weapon.scope || 1);
+  camera.zoom = on ? weapon.scope : 1;
+  camera.updateProjectionMatrix();
+  gun.visible = !on;
+  if (on) sample('bolt', { vol: 0.25, rate: 1.6 });
+}
+$('scopeBtn').addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); initAudio(); setScope(!scoped); });
+let lowHealth = false, beatT = 0;
+function setLowHealth(h) {
+  const low = h > 0 && h <= 35;
+  if (low === lowHealth) return;
+  lowHealth = low;
+  document.body.classList.toggle('lowhp', low);
+}
+function updateFeel(dt) {
+  spread = Math.max(0, spread - dt * (weapon.auto ? 3.5 : 2.5));
+  $('cross').style.setProperty('--s', spread.toFixed(3));
+  document.body.classList.toggle('has-scope', !!weapon.scope && state === 'play');
+  if (scoped && (state !== 'play' || reloading > 0 || !weapon.scope)) setScope(false);
+  if (lowHealth && state === 'play') { // heartbeat
+    beatT -= dt;
+    if (beatT <= 0) {
+      beatT = 1;
+      tone(70, 45, 0.12, 'sine', 0.5);
+      setTimeout(() => tone(65, 40, 0.1, 'sine', 0.35), 180);
+    }
+  }
 }
 
 // ---------- reload animation ----------
@@ -1089,6 +1144,7 @@ function tick(ts) {
   const shake = rl.shake;
   gunCam.position.set((Math.random() - 0.5) * shake * 0.004, (Math.random() - 0.5) * shake * 0.004, 0);
 
+  updateFeel(dt);
   if (!$('menu').hidden) updatePreview(dt, time);
   if (state === 'play' && mode === 'solo') updateArrows();
   else for (const a of arrowEls) a.style.display = 'none';
@@ -1244,9 +1300,8 @@ const tag = initTag({
     f.classList.add('hit');
     setTimeout(() => f.classList.remove('hit'), 60);
   },
-  hitmark() {
-    const c = $('cross');
-    c.classList.add('hitmark');
-    setTimeout(() => c.classList.remove('hitmark'), 150);
+  hitmark(dmg = 0, head = false, out = false) {
+    feedback.hit(out ? 'kill' : head ? 'head' : 'hit', dmg);
   },
+  setLowHealth,
 });

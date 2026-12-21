@@ -32,7 +32,7 @@ export const WEAPONS = [
   {
     id: 'awm', name: 'AWM', kind: 'Sniper rifle', file: 'awm.glb',
     auto: false, rpm: 45, mag: 5, reload: 2.6, body: 55, head: 100,
-    kick: 1.2, sound: 'sniper', shot: ['sniper_shot', 1],
+    kick: 1.2, sound: 'sniper', scope: 3, shot: ['sniper_shot', 1],
     steps: [['bolt', 0.1], ['out', 0.3], ['in', 0.6], ['bolt', 0.84]], length: 1.15, rotY: Math.PI / 2, muzzleY: 0.72,
     view: { p: [0.11, -0.2, -0.55], l: [0.2, -0.16, -0.5] },
   },

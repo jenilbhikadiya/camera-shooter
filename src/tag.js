@@ -224,7 +224,7 @@ export function initTag(api) {
       api.buzz(ev.out ? [100, 60, 200] : [60, 40, 60]);
       api.toast(ev.out ? `${nameOf(ev.from)} got you with the ${weaponById(ev.w).name}!` : `Hit by ${nameOf(ev.from)}${ev.head ? ' (headshot)' : ''}`);
     } else if (ev.from === myId) {
-      api.hitmark();
+      api.hitmark(ev.dmg, ev.head, ev.out);
       api.sfx.hit();
       if (ev.out) { api.sfx.boom(); api.toast(`You took out ${nameOf(ev.to)}!`); }
       else if (ev.head) api.toast('Headshot!');
@@ -252,6 +252,7 @@ export function initTag(api) {
     const h = me ? me.hp : 0;
     bar.style.width = h + '%';
     bar.classList.toggle('low', h <= 35);
+    api.setLowHealth(me && me.alive ? h : 0);
     $('hpLabel').textContent = me && !me.alive ? "You're out, spectating" : 'Your health';
     document.body.classList.toggle('dead', !!me && !me.alive);
   }
@@ -283,6 +284,7 @@ export function initTag(api) {
   }
   function endRound() {
     clearInterval(countdownTimer);
+    api.setLowHealth(0);
     document.body.classList.remove('dead');
     api.pausePlay();
     show('tagEnd');

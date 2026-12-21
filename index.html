@@ -33,6 +33,8 @@
   <div id="arrows"></div>
 
   <div id="hud" hidden>
+    <div id="scope"></div>
+    <div id="lowhp"></div>
     <div class="top">
       <div class="stat solo"><span>Score</span><b id="score">0</b></div>
       <div class="stat solo"><span>Wave</span><b id="wave">1</b></div>
@@ -41,6 +43,8 @@
     </div>
     <div id="combo"></div>
     <div id="cross"><i></i><i></i><i></i><i></i></div>
+    <div id="hitx"><i></i><i></i><i></i><i></i></div>
+    <div id="dmgs"></div>
     <div id="rring" aria-hidden="true">
       <svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" class="bg"/><circle id="rarc" cx="50" cy="50" r="44" class="fg"/></svg>
       <span id="rlabel">Reloading</span>
@@ -51,6 +55,7 @@
       <button id="recal" class="small solo" aria-label="Recenter aim">Recenter</button>
       <button id="leaveGame" class="small tag" aria-label="Leave room">Leave</button>
       <button id="weaponBtn" class="weapon" aria-label="Switch gun"><b>M4A1</b><span>Assault rifle</span></button>
+      <button id="scopeBtn" aria-label="Scope">Scope</button>
       <button id="reloadBtn" aria-label="Reload">Reload</button>
       <button id="fire" aria-label="Fire">Fire</button>
     </div>

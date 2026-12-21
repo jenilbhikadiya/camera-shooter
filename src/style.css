@@ -62,10 +62,12 @@ html, body {
 #cross i:nth-child(2) { width: 3px; height: 12px; left: -1.5px; top: 8px; }
 #cross i:nth-child(3) { width: 12px; height: 3px; top: -1.5px; left: -20px; }
 #cross i:nth-child(4) { width: 12px; height: 3px; top: -1.5px; left: 8px; }
-#cross.kick i:nth-child(1) { transform: translateY(-6px); }
-#cross.kick i:nth-child(2) { transform: translateY(6px); }
-#cross.kick i:nth-child(3) { transform: translateX(-6px); }
-#cross.kick i:nth-child(4) { transform: translateX(6px); }
+/* the crosshair opens up while firing (--s 0..1) */
+#cross i:nth-child(1) { transform: translateY(calc(var(--s, 0) * -12px)); }
+#cross i:nth-child(2) { transform: translateY(calc(var(--s, 0) * 12px)); }
+#cross i:nth-child(3) { transform: translateX(calc(var(--s, 0) * -12px)); }
+#cross i:nth-child(4) { transform: translateX(calc(var(--s, 0) * 12px)); }
+#cross i { transition: none; }
 #cross.hitmark i { background: var(--accent); }
 
 .bottom {
@@ -254,3 +256,47 @@ body.dead #cam { filter: grayscale(1) brightness(.7); }
   .stats { gap: 4px; }
   .menu .note, .menu .best { display: none; }
 }
+
+/* ---------- combat feedback ---------- */
+#hitx { position: absolute; left: 50%; top: 50%; width: 0; height: 0; opacity: 0; }
+#hitx i { position: absolute; width: 3px; height: 11px; left: -1.5px; top: -5.5px; background: #fff; border-radius: 2px; box-shadow: 0 0 3px #000; }
+#hitx i:nth-child(1) { transform: rotate(45deg) translateY(-14px); }
+#hitx i:nth-child(2) { transform: rotate(135deg) translateY(-14px); }
+#hitx i:nth-child(3) { transform: rotate(225deg) translateY(-14px); }
+#hitx i:nth-child(4) { transform: rotate(315deg) translateY(-14px); }
+#hitx.on { animation: hitx .28s ease-out; }
+#hitx.head i { background: #ffd23f; }
+#hitx.kill i { background: var(--accent); height: 15px; }
+@keyframes hitx { 0% { opacity: 1; transform: scale(1.35); } 60% { opacity: 1; } 100% { opacity: 0; transform: none; } }
+#dmgs { position: absolute; inset: 0; overflow: hidden; }
+#dmgs b {
+  position: absolute; transform: translate(-50%, -50%); font-size: 20px; font-weight: 700; color: #fff;
+  text-shadow: 0 2px 6px #000c; animation: dmg .8s ease-out forwards; white-space: nowrap;
+}
+#dmgs b.head { color: #ffd23f; font-size: 24px; }
+#dmgs b.kill { color: var(--accent); font-size: 26px; }
+@keyframes dmg { 0% { opacity: 0; margin-top: 0; scale: .6; } 15% { opacity: 1; scale: 1.15; } 100% { opacity: 0; margin-top: -60px; scale: 1; } }
+#lowhp {
+  position: absolute; inset: 0; opacity: 0; transition: opacity .4s;
+  background: radial-gradient(ellipse at center, transparent 45%, rgba(200, 0, 0, .55) 100%);
+}
+body.lowhp #lowhp { opacity: 1; animation: beat 1s infinite; }
+@keyframes beat { 0%, 100% { opacity: .55; } 12% { opacity: 1; } 24% { opacity: .65; } 36% { opacity: .95; } }
+#scopeBtn {
+  width: 64px; height: 64px; border-radius: 50%; font-size: 13px; font-weight: 700; display: none;
+  background: var(--hud); border: 2px solid #fff8; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+}
+body.has-scope #scopeBtn { display: block; }
+body.scoped #scopeBtn { background: #fff; color: #111; }
+/* sniper scope: zoom the camera view, black ring with a fine reticle */
+#cam, #ov { transform-origin: 50% 50%; transition: transform .18s ease-out; }
+body.scoped #cam, body.scoped #ov { transform: scale(var(--zoom, 3)); }
+#scope { position: absolute; inset: 0; opacity: 0; pointer-events: none; transition: opacity .18s;
+  background:
+    linear-gradient(#000c, #000c) 50% 50% / 100% 1px no-repeat,
+    linear-gradient(#000c, #000c) 50% 50% / 1px 100% no-repeat,
+    radial-gradient(circle at center, transparent 0, transparent min(38vw, 38vh), #000 calc(min(38vw, 38vh) + 2px));
+}
+body.scoped #scope { opacity: 1; }
+body.scoped #cross { opacity: 0; }
+@media (prefers-reduced-motion: reduce) { body.lowhp #lowhp { animation: none; } #cam, #ov { transition: none; } }
