@@ -632,3 +632,7 @@ body.shake #gl, body.shake #cam, body.shake #ov { animation: shake .32s ease-out
 @keyframes ember { 0% { opacity: 0; translate: 0 0; } 10% { opacity: .9; } 50% { translate: 20px -50vh; } 100% { opacity: 0; translate: -15px -105vh; } }
 .menu-wrap { position: relative; z-index: 1; }
 @media (prefers-reduced-motion: reduce) { .embers { display: none; } #count.on { animation-duration: .01s; } }
+/* crosshair snaps and spins when it locks onto a player */
+#cross.lock { animation: lockOn .35s cubic-bezier(.2, 1.6, .4, 1); }
+@keyframes lockOn { from { transform: rotate(90deg) scale(1.8); } }
+@media (prefers-reduced-motion: reduce) { #cross.lock { animation: none; } }
