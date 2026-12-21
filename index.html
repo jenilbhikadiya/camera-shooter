@@ -81,6 +81,7 @@
         <div class="menu-row">
           <button id="howBtn" class="small">How to play</button>
           <button id="settingsBtn" class="small">Settings</button>
+          <button id="dailyBtn" class="small" aria-label="Daily challenges">Daily <span id="dailyBadge" class="badge">0/3</span></button>
         </div>
         <button id="installBtn" class="small install" hidden>Install app on this device</button>
         <p id="note" class="note"></p>
@@ -177,6 +178,16 @@
       <button id="nextRound" class="big">Next round</button>
       <p id="endWait" class="note"></p>
       <button id="leaveEnd" class="link">Leave room</button>
+    </div>
+  </section>
+
+  <section id="daily" class="panel" hidden>
+    <div class="card">
+      <h1>Daily challenges</h1>
+      <p class="lead">Three new goals every day. Each one is worth bonus XP.</p>
+      <ul id="dailyList" class="daily"></ul>
+      <p id="dailyReset" class="note"></p>
+      <button id="dailyBack" class="big">Done</button>
     </div>
   </section>
 

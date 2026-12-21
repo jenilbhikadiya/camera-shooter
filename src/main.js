@@ -6,6 +6,7 @@ import { WEAPONS, weaponById } from './weapons.js';
 import { CHOICES, getOrientation, setOrientation } from './orientation.js';
 import { settings, CROSS_COLOURS } from './settings.js';
 import { progress, FINISHES } from './progress.js';
+import { daily, REWARD } from './daily.js';
 
 // ---------------------------------------------------------------------------
 // Camera shooter: an AR arcade shooter.
@@ -733,6 +734,7 @@ function collect(p) {
   if (p.kind === 'slow') slowT = 7;
   callout(p.t.label, p.t.sub);
   buzz([20, 30, 20]);
+  challenge('pickups');
   updateHud();
 }
 function updatePickups(dt, time) {
@@ -879,6 +881,12 @@ function damage(e, point, head = false) {
   burst(point, e.t.body, 3, 2);
   const sp = tmpV.copy(point).project(camera);
   const killed = e.hp <= 0;
+  if (head) challenge('heads');
+  if (killed) {
+    challenge('kills');
+    if (e.type === 'brute') challenge('brutes');
+    challenge(weapon.id);
+  }
   feedback.hit(killed ? 'kill' : head ? 'head' : 'hit', dmg,
     (sp.x + 1) / 2 * innerWidth, (1 - sp.y) / 2 * innerHeight);
   if (killed) {
@@ -965,6 +973,7 @@ function nextWave() {
   kills = 0;
   killsNeeded = 5 + wave * 3;
   hp = Math.min(100, hp + 15);
+  challenge('wave', wave);
   const news = { 2: 'Brutes incoming', 3: 'Fast zips incoming' }[wave];
   callout(`Wave ${wave}`, news ? `${news} · +15 health` : '+15 health');
   updateHud();
@@ -1532,6 +1541,26 @@ function awardXp(amount) {
     + (up ? `<p>Level up!${r.unlocked.length ? ` New finish: ${r.unlocked.map((f) => f.name).join(', ')}` : ''}</p>` : '')
     + '</div>';
 }
+// ---------- daily challenges ----------
+function challenge(id, n = 1) {
+  for (const c of daily.bump(id, n)) {
+    progress.add(REWARD);
+    renderLevel();
+    setTimeout(() => callout('Challenge complete', `${c.text} · +${REWARD} XP`), 900);
+  }
+  renderDailyBadge();
+}
+function renderDailyBadge() { $('dailyBadge').textContent = `${daily.doneCount()}/3`; }
+function renderDaily() {
+  $('dailyList').innerHTML = daily.list().map((c) =>
+    `<li class="${c.done ? 'done' : ''}"><div><b>${c.text}</b><span>${c.done ? 'Done' : `${c.count} / ${c.target}`} · +${REWARD} XP${c.tag ? ' · laser tag' : ''}</span></div>`
+    + `<div class="bar"><i style="width:${(c.count / c.target) * 100}%"></i></div></li>`).join('');
+  $('dailyReset').textContent = `New challenges in ${daily.resetsIn()}.`;
+}
+$('dailyBtn').addEventListener('click', () => { renderDaily(); $('menu').hidden = true; $('daily').hidden = false; });
+$('dailyBack').addEventListener('click', () => { $('daily').hidden = true; $('menu').hidden = false; });
+renderDailyBadge();
+
 $('prevGun').addEventListener('click', () => cycleWeapon(-1));
 $('nextGun').addEventListener('click', () => cycleWeapon(1));
 function updatePreview(dt, time) {
@@ -1693,7 +1722,10 @@ const tag = initTag({
   feedLine,
   hitmark(dmg = 0, head = false, out = false) {
     feedback.hit(out ? 'kill' : head ? 'head' : 'hit', dmg);
+    if (head) challenge('heads');
+    if (out) challenge('tagkills');
   },
+  challenge,
   setLowHealth,
   awardXp,
 });

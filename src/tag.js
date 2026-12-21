@@ -424,6 +424,7 @@ export function initTag(api) {
     const w = String(room.winner);
     const won = w === myId || (w.startsWith('team:') && me?.team === w.slice(5));
     const kills = me?.kills || 0;
+    api.challenge('tagplay');
     $('tagXp').innerHTML = api.awardXp(25 + kills * 50 + (won ? 100 : 0));
   }
 

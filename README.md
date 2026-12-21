@@ -29,6 +29,10 @@ Downed drones sometimes drop a glowing crate; shoot it to collect it: green is a
 
 Every match earns XP: in solo 10 per drone, 5 per headshot and 50 per wave cleared; in laser tag 25 for playing, 50 per tag and 100 for a win. Your level shows on the start screen, and levels unlock paint finishes for all guns: Desert (2), Olive drab (4), Arctic (6), Crimson (9) and Gold (12). Pick one under the gun preview. Progress is kept on the phone.
 
+## Daily challenges
+
+Tap *Daily* on the start screen: three goals a day (for example "Down 25 drones", "Land 10 headshots", "Tag 3 players"), the same for everyone on that date, each worth 150 XP. At most one needs friends for laser tag. They reset at midnight.
+
 ## Play it on the web
 
 The page has no build step, so GitHub Pages serves it straight from `main`:
