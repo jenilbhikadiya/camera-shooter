@@ -35,6 +35,8 @@ export function initTag(api) {
   let lastDetect = 0;
   let active = false;      // camera view running
   let countdownTimer = 0;
+  let streak = 0; // your eliminations this round without being taken out
+  const STREAKS = ['', '', 'Double kill', 'Triple kill', 'Multi kill', 'Unstoppable'];
 
   // Host-only state
   const hp = { players: new Map(), lastHit: new Map(), phase: 'lobby', winner: null, startAt: 0 };
@@ -166,7 +168,10 @@ export function initTag(api) {
     const dmg = head ? w.head : w.body;
     b.hp = Math.max(0, b.hp - dmg);
     const ev = { t: 'event', kind: 'hit', from, to, dmg, head, w: w.id, out: b.hp === 0 };
-    if (b.hp === 0) { b.alive = false; a.kills++; }
+    if (b.hp === 0) {
+      b.alive = false; a.kills++;
+      if (!hp.firstBlood) { hp.firstBlood = true; ev.first = true; }
+    }
     net.broadcast(ev);
     onEvent(ev);
     hostCheckWin();
@@ -184,6 +189,7 @@ export function initTag(api) {
     if (hp.players.size < 2) return;
     for (const p of hp.players.values()) { p.hp = 100; p.alive = true; }
     hp.phase = 'play';
+    hp.firstBlood = false;
     hp.winner = null;
     hp.startAt = Date.now() + 3200;
     hostSync();
@@ -218,6 +224,7 @@ export function initTag(api) {
   function onEvent(ev) {
     if (ev.kind === 'left') { api.toast(`${ev.name} left`); return; }
     if (ev.kind !== 'hit') return;
+    if (ev.out) api.feedLine(nameOf(ev.from), weaponById(ev.w).name, nameOf(ev.to), ev.head, ev.from === myId || ev.to === myId);
     if (ev.to === myId) {
       api.flash();
       api.sfx.hurt();
@@ -226,8 +233,12 @@ export function initTag(api) {
     } else if (ev.from === myId) {
       api.hitmark(ev.dmg, ev.head, ev.out);
       api.sfx.hit();
-      if (ev.out) { api.sfx.boom(); api.toast(`You took out ${nameOf(ev.to)}!`); }
-      else if (ev.head) api.toast('Headshot!');
+      if (ev.out) {
+        api.sfx.boom();
+        streak++;
+        const big = ev.first ? 'First blood' : STREAKS[Math.min(streak, STREAKS.length - 1)];
+        api.callout(big || 'Eliminated', `${nameOf(ev.to)}${ev.head ? ' · headshot' : ''}`);
+      }
     } else if (ev.out) {
       api.toast(`${nameOf(ev.from)} took out ${nameOf(ev.to)}`);
     }
@@ -260,6 +271,7 @@ export function initTag(api) {
   function renderEnd() {
     const w = room.players.find((p) => p.id === room.winner);
     $('endTitle').textContent = !w ? 'Round over' : w.id === myId ? 'You win!' : `${w.name} wins`;
+    $('myStats').innerHTML = api.statsHtml();
     const sorted = [...room.players].sort((a, b) => b.kills - a.kills);
     $('endList').innerHTML = sorted.map((p) =>
       `<li><span class="dot" style="background:rgb(${colourById(p.colour).rgb})"></span>${esc(p.name)}${p.id === myId ? ' (you)' : ''}<small>${p.kills} ${p.kills === 1 ? 'tag' : 'tags'}</small></li>`).join('');
@@ -269,6 +281,8 @@ export function initTag(api) {
   }
 
   function startPlay(msUntilStart) {
+    streak = 0;
+    api.resetStats();
     show(null);
     active = true;
     api.enterPlay();

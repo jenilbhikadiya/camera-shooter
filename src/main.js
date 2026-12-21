@@ -712,6 +712,7 @@ function fire() {
   flashMesh.material.rotation = Math.random() * Math.PI;
   flashMesh.scale.setScalar((0.11 + Math.random() * 0.05) * (weapon.sound === 'sniper' ? 1.7 : weapon.sound === 'pistol' ? 0.7 : 1));
   spread = Math.min(1, spread + (weapon.auto ? 0.22 : 0.6));
+  stats.shots++;
 
   if (mode === 'tag') {
     tag.shoot(weapon);
@@ -850,6 +851,7 @@ function updateHud() {
 
 function resetGame() {
   for (const e of [...enemies]) removeEnemy(e);
+  resetStats();
   score = 0; wave = 1; hp = 100; ammo = weapon.mag; reloading = 0; sfx.stopReload(); cancelReloadUi(); kills = 0; killsNeeded = 8;
   spawnT = 1.2; combo = 0; comboT = 0;
   updateHud();
@@ -865,6 +867,7 @@ function gameOver() {
   }
   $('best').textContent = best;
   $('final').textContent = score;
+  $('soloStats').innerHTML = statsHtml();
   $('finalWave').textContent = wave;
   $('hud').hidden = true;
   $('over').hidden = false;
@@ -944,9 +947,46 @@ function updateArrows() {
 
 // ---------- hit feedback, scope, low health ----------
 let spread = 0;
+// Your numbers for this round / run, shown on the end screens.
+const stats = { shots: 0, hits: 0, heads: 0, dmg: 0, kills: 0 };
+function resetStats() { Object.assign(stats, { shots: 0, hits: 0, heads: 0, dmg: 0, kills: 0 }); }
+function statsHtml() {
+  const acc = stats.shots ? Math.round((stats.hits / stats.shots) * 100) : 0;
+  return [[acc + '%', 'Accuracy'], [stats.kills, 'Kills'], [stats.heads, 'Headshots'], [stats.dmg, 'Damage']]
+    .map(([v, l]) => `<div><b>${v}</b><span>${l}</span></div>`).join('');
+}
+let calloutTimer = 0;
+function callout(text, sub = '') {
+  const c = $('callout');
+  c.innerHTML = '';
+  c.append(text);
+  if (sub) { const s = document.createElement('small'); s.textContent = sub; c.append(s); }
+  c.classList.remove('on'); void c.offsetWidth; c.classList.add('on');
+  tone(523, 1046, 0.18, 'triangle', 0.14);
+  setTimeout(() => tone(784, 1568, 0.22, 'triangle', 0.12), 120);
+  clearTimeout(calloutTimer);
+}
+/** Adds a line to the kill feed: killer [gun] victim. */
+function feedLine(killer, gunName, victim, head, mine) {
+  const d = document.createElement('div');
+  if (mine) d.className = 'me';
+  const a = document.createElement('span'); a.textContent = killer;
+  const g = document.createElement('em'); g.textContent = gunName + (head ? ' ◎' : '');
+  if (head) g.classList.add('hs');
+  const v = document.createElement('span'); v.textContent = victim;
+  d.append(a, g, v);
+  const feed = $('feed');
+  feed.prepend(d);
+  while (feed.children.length > 4) feed.lastChild.remove();
+  setTimeout(() => d.classList.add('gone'), 4000);
+  setTimeout(() => d.remove(), 4500);
+}
 const feedback = {
   /** X hit marker at the crosshair plus a floating damage number. */
   hit(kind, dmg, x = innerWidth / 2, y = innerHeight / 2) {
+    stats.hits++; stats.dmg += dmg;
+    if (kind === 'head') stats.heads++;
+    if (kind === 'kill') stats.kills++;
     const hx = $('hitx');
     hx.className = '';
     void hx.offsetWidth;
@@ -1300,6 +1340,10 @@ const tag = initTag({
     f.classList.add('hit');
     setTimeout(() => f.classList.remove('hit'), 60);
   },
+  resetStats,
+  statsHtml,
+  callout,
+  feedLine,
   hitmark(dmg = 0, head = false, out = false) {
     feedback.hit(out ? 'kill' : head ? 'head' : 'hit', dmg);
   },

@@ -42,6 +42,8 @@
       <div class="stat hp"><span id="hpLabel">Health</span><div class="bar"><i id="hp"></i></div></div>
     </div>
     <div id="combo"></div>
+    <div id="feed" aria-live="polite"></div>
+    <div id="callout"></div>
     <div id="cross"><i></i><i></i><i></i><i></i></div>
     <div id="hitx"><i></i><i></i><i></i><i></i></div>
     <div id="dmgs"></div>
@@ -138,6 +140,7 @@
   <section id="tagEnd" class="panel" hidden>
     <div class="card">
       <h1 id="endTitle">Game over</h1>
+      <div id="myStats" class="mystats"></div>
       <ul id="endList" class="players"></ul>
       <button id="nextRound" class="big">Next round</button>
       <p id="endWait" class="note"></p>
@@ -161,6 +164,7 @@
     <div class="card">
       <h1>Overrun</h1>
       <p class="lead">You scored <b id="final">0</b> and reached wave <b id="finalWave">1</b>.</p>
+      <div id="soloStats" class="mystats"></div>
       <button id="again" class="big">Play again</button>
     </div>
   </section>
