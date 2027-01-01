@@ -667,3 +667,22 @@ body.shake #gl, body.shake #cam, body.shake #ov { animation: shake .32s ease-out
   #shareScore { grid-area: share; margin-top: 8px; }
   #overMenu { grid-area: menu; margin-top: 8px; }
 }
+
+/* short landscape phones: laser tag setup and lobby use the width instead of scrolling */
+@media (max-height: 480px) and (min-width: 640px) {
+  #tagSetup .card { width: min(640px, 100%); }
+  #tagSetup .swatches { grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 6px; margin-bottom: 12px; }
+  #tagSetup .swatches button { aspect-ratio: auto; height: 44px; }
+  #tagSetup .label { margin-top: 8px; }
+
+  #lobby .card {
+    width: min(780px, 100%);
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); column-gap: 22px; align-items: start;
+  }
+  #lobby .card > * { grid-column: 2; }
+  #lobby .card > .label:first-child, #lobby #roomCode, #lobby .invite { grid-column: 1; }
+  #lobby .card > .label:first-child { grid-row: 1; }
+  #lobby #roomCode { grid-row: 2; }
+  #lobby .invite { grid-row: 3 / span 6; flex-direction: column; align-items: flex-start; }
+  #lobby #modeBox { grid-row: 1 / span 2; }
+}
