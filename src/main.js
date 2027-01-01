@@ -1091,8 +1091,28 @@ function resetGame() {
   updateHud();
 }
 
+/** Keeps the screen from dimming while a game is on. Best effort: not every browser has it. */
+let wakeLock = null, wantAwake = false;
+async function keepAwake(on) {
+  wantAwake = on;
+  try {
+    if (on && !wakeLock && navigator.wakeLock && !document.hidden) {
+      const l = await navigator.wakeLock.request('screen');
+      if (!wantAwake) { l.release().catch(() => {}); return; }
+      wakeLock = l;
+      l.addEventListener('release', () => { if (wakeLock === l) wakeLock = null; });
+    } else if (!on && wakeLock) {
+      const l = wakeLock; wakeLock = null;
+      await l.release();
+    }
+  } catch { /* not allowed or not supported */ }
+}
+// the browser drops the lock when the app is hidden; take it again on return
+document.addEventListener('visibilitychange', () => { if (!document.hidden && wantAwake) keepAwake(true); });
+
 function gameOver() {
   state = 'over';
+  keepAwake(false);
   setLowHealth(0);
   if (document.pointerLockElement) document.exitPointerLock?.();
   const runs = saveRun();
@@ -1157,6 +1177,7 @@ async function begin(e) {
   $('over').hidden = true;
   $('hud').hidden = false;
   state = 'play';
+  keepAwake(true);
   btn.disabled = false;
   if (showTips('solo', isMouse)) {
     state = 'paused';
@@ -1272,6 +1293,7 @@ function quitToMenu() {
   setLowHealth(0);
   sfx.stopReload(); cancelReloadUi(); reloading = 0;
   state = 'menu';
+  keepAwake(false);
   for (const id of ['pause', 'over', 'hud', 'settings']) $(id).hidden = true;
   $('best').textContent = best;
   $('menu').hidden = false;
@@ -1887,6 +1909,7 @@ const tag = initTag({
     $('ammo').parentElement.classList.remove('reload');
     $('hud').hidden = false;
     state = 'play';
+    keepAwake(true);
     updateHud();
     showTips('tag');
   },
@@ -1896,6 +1919,7 @@ const tag = initTag({
   },
   exitToMenu() {
     state = 'menu';
+    keepAwake(false);
     triggerHeld = false;
     setScope(false);
     setLowHealth(0);
