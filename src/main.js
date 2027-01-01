@@ -468,7 +468,12 @@ document.addEventListener('pointerdown', (e) => {
 const video = $('cam');
 let hasCamera = false;
 async function startCamera() {
-  if (video.srcObject) return true;
+  const live = video.srcObject?.getVideoTracks?.().some((t) => t.readyState === 'live');
+  if (live) { video.play().catch(() => {}); return true; }
+  if (video.srcObject) { // the old stream ended (for example the phone locked): start a new one
+    for (const t of video.srcObject.getTracks()) t.stop();
+    video.srcObject = null;
+  }
   if (!navigator.mediaDevices?.getUserMedia) return false;
   try {
     const stream = await navigator.mediaDevices.getUserMedia({
@@ -481,6 +486,7 @@ async function startCamera() {
     return true;
   } catch (e) {
     console.warn('Camera unavailable:', e);
+    if (video.srcObject) { for (const t of video.srcObject.getTracks()) t.stop(); video.srcObject = null; }
     return false;
   }
 }
@@ -1119,6 +1125,11 @@ function saveRun() {
   return { list, mine: list.indexOf(run) };
 }
 
+/** Captures the mouse for aiming. Never waited on: some browsers leave the request pending. */
+function lockPointer() {
+  try { Promise.resolve(canvas.requestPointerLock?.()).catch(() => {}); } catch { /* drag to aim instead */ }
+}
+
 // ---------- start ----------
 let booted = false;
 async function begin(e) {
@@ -1137,9 +1148,9 @@ async function begin(e) {
     else renderer.setClearColor(0x000000, 0); // let the camera feed show through
   }
   const isMouse = matchMedia('(pointer: fine)').matches;
-  if (isMouse && !aim.sensors) {
-    try { await canvas.requestPointerLock?.(); } catch { /* not allowed here: drag to aim instead */ }
-  }
+  const tipsFirst = !tipsSeen('solo');
+  // with tips up the mouse stays free to close them; it is captured once they close
+  if (isMouse && !aim.sensors && !tipsFirst) lockPointer();
   resetGame();
   recenter();
   $('menu').hidden = true;
@@ -1152,7 +1163,7 @@ async function begin(e) {
     if (document.pointerLockElement) document.exitPointerLock?.(); // free the mouse to close the tips
     await tipsClosed();
     if (state !== 'paused' || mode !== 'solo') return;
-    if (isMouse && !aim.sensors) { try { await canvas.requestPointerLock?.(); } catch { /* drag instead */ } }
+    if (isMouse && !aim.sensors) lockPointer();
     timer.update(performance.now());
     state = 'play';
   }
@@ -1167,7 +1178,12 @@ $('again').addEventListener('click', begin);
 // ---------- first-run tips ----------
 // The first time you play each mode, label the controls once.
 let tipsDone = null;
+let closeTipsNow = null;
+function closeTips() { if (closeTipsNow) closeTipsNow(); else $('tips').hidden = true; }
 function tipsClosed() { return new Promise((ok) => { tipsDone = ok; }); }
+function tipsSeen(kind) {
+  try { return !!localStorage.getItem('camshooter.tips.' + kind); } catch { return true; }
+}
 function showTips(kind, isMouse = false) {
   const key = 'camshooter.tips.' + kind;
   try { if (localStorage.getItem(key)) return false; localStorage.setItem(key, '1'); } catch { return false; }
@@ -1205,11 +1221,13 @@ function showTips(kind, isMouse = false) {
     placed.push(t.getBoundingClientRect());
   }
   const close = () => {
+    closeTipsNow = null;
     box.hidden = true;
     box.removeEventListener('pointerdown', close);
     clearTimeout(auto);
     tipsDone?.(); tipsDone = null;
   };
+  closeTipsNow = close;
   // laser tag keeps running underneath, so the tips close on their own there
   const auto = kind === 'tag' ? setTimeout(close, 7000) : 0;
   setTimeout(() => box.addEventListener('pointerdown', close), 300);
@@ -1232,13 +1250,13 @@ async function resumeGame() {
   $('pause').hidden = true;
   $('settings').hidden = true;
   if (matchMedia('(pointer: fine)').matches && !aim.sensors) {
-    try { await canvas.requestPointerLock?.(); } catch { /* drag to aim instead */ }
+    lockPointer();
   }
   timer.update(performance.now()); // don't count the pause as one long frame
   state = 'play';
 }
 function quitToMenu() {
-  $('tips').hidden = true;
+  closeTips();
   for (const e of [...enemies]) removeEnemy(e);
   clearPickups();
   setLowHealth(0);
@@ -1868,6 +1886,10 @@ const tag = initTag({
   },
   exitToMenu() {
     state = 'menu';
+    triggerHeld = false;
+    setScope(false);
+    setLowHealth(0);
+    closeTips();
     $('hud').hidden = true;
     setMode('solo');
     if (room) { room.visible = true; scene.fog = new THREE.Fog(0xe9e4da, 18, 40); renderer.setClearColor(0xe9e4da, 1); }
