@@ -3,7 +3,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { initTag } from './tag.js';
 import { WEAPONS, weaponById } from './weapons.js';
-import { CHOICES, getOrientation, setOrientation } from './orientation.js';
+import { CHOICES, getOrientation, setOrientation, isNative } from './orientation.js';
 import { settings, CROSS_COLOURS, PERF, perf, DIFFS, diff } from './settings.js';
 import { progress, FINISHES } from './progress.js';
 import { daily, REWARD } from './daily.js';
@@ -1820,6 +1820,9 @@ $('installBtn').addEventListener('click', async () => {
 addEventListener('appinstalled', () => { $('installBtn').hidden = true; toast('Installed. Open it from your home screen.'); });
 
 // ---------- settings ----------
+const APP_VERSION = '1.0.0'; // keep in step with package.json and the app store versions
+$('appVersion').textContent = APP_VERSION;
+if (!isNative()) $('orientNote').textContent = 'The game plays best sideways. Follow my phone uses whichever way you hold it.';
 function renderOrientation() {
   const cur = getOrientation();
   $('orientChoices').innerHTML = CHOICES().map((c) =>
