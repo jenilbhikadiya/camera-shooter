@@ -686,3 +686,4 @@ body.shake #gl, body.shake #cam, body.shake #ov { animation: shake .32s ease-out
   #lobby .invite { grid-row: 3 / span 6; flex-direction: column; align-items: flex-start; }
   #lobby #modeBox { grid-row: 1 / span 2; }
 }
+.note.warn { color: #ffd166; }

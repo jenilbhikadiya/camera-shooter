@@ -386,6 +386,11 @@ export function initTag(api) {
     $('lobbyWait').textContent = isHost
       ? (list.length < 2 ? 'Waiting for at least one more player…' : 'Everyone in? Start when ready.')
       : 'Waiting for the host to start…';
+    // with 3+ players the top colour tells people apart, so point out clashes
+    const seen = new Map();
+    for (const p of list) seen.set(p.colour, (seen.get(p.colour) || 0) + 1);
+    const clash = list.length >= 3 && [...seen.values()].some((n) => n > 1);
+    $('lobbyClash').hidden = !clash;
   }
 
   function renderHud() {
