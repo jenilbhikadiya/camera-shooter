@@ -115,6 +115,10 @@ test('solo: shooting a drone scores, game over gives XP and a top run', async (s
   await p.waitForSelector('#over:not([hidden])');
   assert.match(await p.textContent('#soloXp'), /\+\d+ XP/);
   assert.equal(await p.locator('#topRuns li').count(), 1);
+  await p.ctx.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await p.evaluate(() => { delete Navigator.prototype.share; });
+  await p.click('#shareScore');
+  await waitFor(() => p.evaluate(() => navigator.clipboard.readText().then((t) => /I scored [1-9]\d* and reached wave/.test(t))));
   await p.click('#overMenu');
   assert.ok(await shown(p, '#menu'));
   await noErrors(p);
