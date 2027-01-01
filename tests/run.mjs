@@ -127,17 +127,29 @@ test('solo: shooting a drone scores, game over gives XP and a top run', async (s
 
 test('solo: crates, power-ups and the boss wave', async (s) => {
   const p = await newPhone(s, 'phone', { camera: false, expose: EXPOSE, storage: NO_TIPS });
+  // count screen wake locks: held while playing, released on quit
+  await p.addInitScript(() => {
+    window.__locks = 0;
+    Object.defineProperty(navigator, 'wakeLock', { value: { request: async () => {
+      window.__locks++;
+      const l = new EventTarget();
+      l.release = async () => { window.__locks--; l.dispatchEvent(new Event('release')); };
+      return l;
+    } } });
+  });
   await p.goto(s.url);
   await p.click('#start');
   await waitFor(() => p.evaluate(() => window.__t.state === 'play'));
   await p.evaluate(() => { const r = Math.random; Math.random = () => 0; window.__t.dropPickup({ x: 0, y: 0, z: -6 }, 'brute'); Math.random = r; });
   assert.equal(await p.evaluate(() => window.__t.pickups.length), 1);
+  assert.equal(await p.evaluate(() => window.__locks), 1, 'screen kept awake while playing');
   await p.evaluate(() => { window.__t.setWave(4); window.__t.nextWave(); });
   assert.ok(await shown(p, '#bossbar'), 'boss bar shows on wave 5');
   await pauseSolo(p);
   await p.click('#quit');
   assert.ok(await p.isHidden('#bossbar'), 'boss bar cleared after quitting');
   assert.equal(await p.evaluate(() => window.__t.pickups.length), 0, 'crates cleared after quitting');
+  await waitFor(() => p.evaluate(() => window.__locks === 0));
   await noErrors(p);
   await p.ctx.close();
 });
