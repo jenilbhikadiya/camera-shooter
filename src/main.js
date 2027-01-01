@@ -1174,6 +1174,16 @@ async function begin(e) {
 }
 $('start').addEventListener('click', begin);
 $('again').addEventListener('click', begin);
+$('shareScore').addEventListener('click', async () => {
+  const text = `I scored ${score} and reached wave ${wave} in Camera Shooter. Can you beat it?`;
+  const web = /^https?:$/.test(location.protocol) && !/^(localhost|127\.0\.0\.1|capacitor)$/.test(location.hostname) && !window.Capacitor?.isNativePlatform?.();
+  const url = web ? location.origin + location.pathname : 'https://jenilbhikadiya.github.io/camera-shooter/';
+  try {
+    if (navigator.share) { await navigator.share({ title: 'Camera Shooter', text, url }); return; }
+  } catch (e) { if (e?.name === 'AbortError') return; }
+  try { await navigator.clipboard.writeText(`${text} ${url}`); toast('Score copied, paste it anywhere'); }
+  catch { toast(text); }
+});
 
 // ---------- first-run tips ----------
 // The first time you play each mode, label the controls once.

@@ -647,3 +647,23 @@ body.shake #gl, body.shake #cam, body.shake #ov { animation: shake .32s ease-out
 @keyframes fromLeft { from { opacity: 0; transform: translateX(-40px); } }
 #weaponBtn.bump { animation: statBump .4s cubic-bezier(.2, 1.8, .4, 1); }
 @media (prefers-reduced-motion: reduce) { .stat-row .track i, .gunhead .next, .gunhead .prev, #weaponBtn.bump { animation: none; } }
+
+/* short landscape phones: game over in two columns so everything fits without scrolling */
+@media (max-height: 480px) and (min-width: 640px) {
+  #over .card {
+    width: min(760px, 100%); padding: 18px 22px;
+    display: grid; grid-template-columns: 1fr 1fr; column-gap: 20px;
+    grid-template-areas: "h h" "lead lead" "stats label" "stats runs" "xp runs" "again runs" "share menu";
+    align-items: start;
+  }
+  #over h1 { grid-area: h; font-size: 30px; }
+  #over .lead { grid-area: lead; margin-bottom: 10px; }
+  #soloStats { grid-area: stats; margin: 0; }
+  #soloXp { grid-area: xp; }
+  #over .label { grid-area: label; margin-top: 0; }
+  #topRuns { grid-area: runs; margin: 0; }
+  #topRuns li:nth-child(n+4) { display: none; }
+  #again { grid-area: again; margin-top: 10px; }
+  #shareScore { grid-area: share; margin-top: 8px; }
+  #overMenu { grid-area: menu; margin-top: 8px; }
+}
