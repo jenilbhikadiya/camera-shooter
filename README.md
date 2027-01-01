@@ -68,7 +68,7 @@ matchmaking server, and use a fake camera that shows a photo of a person
 (`tests/fixtures/person.jpg`, NASA, public domain). They cover the start
 screen, settings, solo play (tips, pause, scoring, game over, crates, boss
 wave), laser tag between two phones (invite link, a full round, next round,
-a guest leaving, the host leaving mid-match, a wrong room code) and opening
+a guest leaving, the host leaving mid-match, a top-colour clash, a wrong room code) and opening
 the game offline. If Chromium is missing, run `npx playwright install chromium`.
 
 ## Mobile app (Capacitor, iOS and Android)

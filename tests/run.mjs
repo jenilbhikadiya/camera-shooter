@@ -220,6 +220,21 @@ test('laser tag: a guest leaving the lobby updates the host', async (s) => {
   await H.ctx.close(); await G.ctx.close();
 });
 
+test('laser tag: a third player with the same top colour gets a warning', async (s) => {
+  const { H, G, code } = await makeRoom(s);
+  assert.ok(await H.isHidden('#lobbyClash'), 'no warning for two players');
+  const T = await newPhone(s, 'third', { touch: true, viewport: { width: 390, height: 844 }, storage: NO_TIPS });
+  await T.goto(s.url + '#join=' + code);
+  await T.click('#swatches [data-c=red]');
+  await T.click('#join');
+  await T.waitForSelector('#lobby:not([hidden])', { timeout: 60000 });
+  await waitFor(async () => (await H.locator('#lobbyList li').count()) === 3, 15000);
+  assert.ok(await shown(H, '#lobbyClash'), 'host sees the colour warning');
+  assert.ok(await shown(T, '#lobbyClash'), 'new player sees the colour warning');
+  await noErrors(H, G, T);
+  await H.ctx.close(); await G.ctx.close(); await T.ctx.close();
+});
+
 test('laser tag: a wrong room code shows a clear message', async (s) => {
   const G = await newPhone(s, 'guest', { storage: NO_TIPS });
   await G.goto(s.url);
