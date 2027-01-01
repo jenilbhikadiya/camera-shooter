@@ -4,6 +4,7 @@
 // `npm test -- solo` runs only tests whose name contains "solo".
 
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { startServers, newPhone, closeBrowser, sleep, waitFor } from './harness.mjs';
 
 const NO_TIPS = { 'camshooter.tips.solo': '1', 'camshooter.tips.tag': '1' };
@@ -51,6 +52,7 @@ test('settings are saved and survive a reload', async (s) => {
   await p.click('#perfChoices [data-p=saver]');
   await p.click('#crossChoices [data-c=green]');
   await p.click('#lefty');
+  assert.equal(await p.textContent('#appVersion'), JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url))).version, 'settings shows the package.json version');
   await p.click('#settingsBack');
   await p.reload();
   const saved = await p.evaluate(() => JSON.parse(localStorage.getItem('camshooter.settings')));

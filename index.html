@@ -208,7 +208,7 @@
       <h1>Settings</h1>
       <p class="label">Screen orientation</p>
       <div id="orientChoices" class="choices" role="radiogroup" aria-label="Screen orientation"></div>
-      <p class="note">The game plays best sideways, so the app starts in landscape.</p>
+      <p id="orientNote" class="note">The game plays best sideways, so the app starts in landscape.</p>
       <label class="setrow" for="volume">Sound volume <input id="volume" type="range" min="0" max="1" step="0.05"></label>
       <label class="setrow" for="sens">Drag and mouse aim speed <span class="sens"><input id="sens" type="range" min="0.4" max="2" step="0.1"><output id="sensVal">1.0x</output></span></label>
       <label class="setrow" for="vibrate">Vibration <input id="vibrate" type="checkbox" class="switch"></label>
@@ -222,6 +222,7 @@
       <p class="label">Crosshair colour</p>
       <div id="crossChoices" class="crosscols" role="radiogroup" aria-label="Crosshair colour"></div>
       <button id="settingsBack" class="big">Done</button>
+      <p class="version">Camera Shooter <span id="appVersion"></span></p>
     </div>
   </section>
 
