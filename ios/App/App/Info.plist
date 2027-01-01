@@ -69,9 +69,9 @@
 	<key>UIViewControllerBasedStatusBarAppearance</key>
 	<true/>
 	<key>NSCameraUsageDescription</key>
-	<string>The game shows your camera so the drones fly into your real room.</string>
+	<string>The camera shows your surroundings and spots other players in laser tag. Video is processed on this phone and never uploaded.</string>
 	<key>NSMotionUsageDescription</key>
-	<string>Move your phone to aim at the drones.</string>
+	<string>Move your phone to aim.</string>
 	<key>UIStatusBarHidden</key>
 	<true/>
 	<key>UIViewControllerBasedStatusBarAppearance</key>
