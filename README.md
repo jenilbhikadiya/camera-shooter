@@ -53,6 +53,24 @@ npm install
 npm run dev        # https://<your-computer-ip>:5173 on your phone (accept the self-signed certificate)
 ```
 
+## Tests
+
+Run these before every release:
+
+```
+npm install
+npm test            # all checks, about 4 minutes
+npm test -- solo    # only checks whose name contains "solo"
+```
+
+The checks open headless phones in Chromium (Playwright), start a local
+matchmaking server, and use a fake camera that shows a photo of a person
+(`tests/fixtures/person.jpg`, NASA, public domain). They cover the start
+screen, settings, solo play (tips, pause, scoring, game over, crates, boss
+wave), laser tag between two phones (invite link, a full round, next round,
+a guest leaving, the host leaving mid-match, a wrong room code) and opening
+the game offline. If Chromium is missing, run `npx playwright install chromium`.
+
 ## Mobile app (Capacitor, iOS and Android)
 
 The same game is wrapped as a native app with [Capacitor](https://capacitorjs.com). The `ios/` and `android/` projects are already generated, with camera and motion permissions set (`ios/App/App/Info.plist`, `android/app/src/main/AndroidManifest.xml`).

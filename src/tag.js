@@ -178,15 +178,24 @@ export function initTag(api) {
       mode: hp.mode,
       minutes: hp.minutes,
       left: hp.phase === 'play' && respawns(hp.mode) ? Math.max(0, hp.endAt - Date.now()) : 0,
+      startIn: hp.phase === 'play' ? Math.max(0, hp.startAt - Date.now()) : 0, // relative, so phone clocks don't matter
       players: [...hp.players.values()],
     };
   }
   function hostSync() {
+    if (!net || !isHost) return; // left the room (a respawn timer can still fire)
     const s = hostSnapshot();
     net.broadcast(s);
     onState(s);
   }
   function hostAddPlayer(id, name, col) {
+    const known = hp.players.get(id);
+    if (known) { // a repeated join: just update the name and colour
+      known.name = String(name || known.name).slice(0, 12);
+      known.colour = colourById(col).id;
+      hostSync();
+      return;
+    }
     const inGame = hp.phase === 'play';
     const counts = { A: 0, B: 0 };
     for (const p of hp.players.values()) counts[p.team]++;
@@ -207,7 +216,7 @@ export function initTag(api) {
     const p = hp.players.get(id);
     if (!p) return;
     hp.players.delete(id);
-    net.broadcast({ t: 'event', kind: 'left', name: p.name });
+    net?.broadcast({ t: 'event', kind: 'left', name: p.name });
     api.toast(`${p.name} left`);
     hostCheckWin();
     hostSync();
@@ -218,6 +227,7 @@ export function initTag(api) {
     const a = hp.players.get(from), b = hp.players.get(to);
     if (!a || !b || a === b || !a.alive || !b.alive) return;
     if (hp.mode === 'teams' && a.team === b.team) return; // no friendly fire
+    if (!net) return;
     const now = Date.now();
     if (now - (hp.lastHit.get(from) || 0) < minHitGap(w)) return;
     hp.lastHit.set(from, now);
@@ -304,7 +314,7 @@ export function initTag(api) {
     if (s.left) localEndAt = Date.now() + s.left;
     if (room.phase === 'lobby') { show('lobby'); renderLobby(); }
     if (room.phase === 'play') {
-      if (prev !== 'play') startPlay(isHost ? s.startAt - Date.now() : 3200);
+      if (prev !== 'play') startPlay(typeof s.startIn === 'number' ? s.startIn : 3200);
       renderHud();
     }
     if (room.phase === 'end') {
@@ -416,8 +426,9 @@ export function initTag(api) {
     active = true;
     api.enterPlay();
     renderHud();
-    let n = Math.max(1, Math.round(msUntilStart / 1000));
     clearInterval(countdownTimer);
+    if (msUntilStart < 500) { api.count('GO!', true); return; } // joined a round that is already running
+    let n = Math.max(1, Math.round(msUntilStart / 1000));
     api.count(String(n));
     countdownTimer = setInterval(() => {
       n--;
@@ -441,10 +452,21 @@ export function initTag(api) {
 
   function leave(reason) {
     clearInterval(countdownTimer);
-    if (net) { net.close(); net = null; }
+    clearInterval(hp.tick);
+    hp.phase = 'lobby';
+    hp.players.clear();
+    hp.lastHit.clear();
+    people = [];
+    respawnAt = 0;
+    const was = net;
+    net = null;
+    isHost = false;
+    if (was) was.close();
     active = false;
     room = { phase: 'lobby', players: [], winner: null, startAt: 0 };
     document.body.classList.remove('dead');
+    $('respawn').classList.remove('on');
+    $('matchbar').classList.add('none');
     g.clearRect(0, 0, ov.width, ov.height);
     api.exitToMenu();
     show('tagSetup');

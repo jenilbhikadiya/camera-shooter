@@ -23,9 +23,19 @@ function openPeer(Peer, id) {
     // window.CAMSHOOTER_PEER can point at your own PeerJS server (used for local testing).
     const opts = { debug: 1, ...(globalThis.CAMSHOOTER_PEER || {}) };
     const peer = id ? new Peer(id, opts) : new Peer(opts);
-    const t = setTimeout(() => reject(new Error('Could not reach the matchmaking server. Check your internet.')), 15000);
-    peer.on('open', () => { clearTimeout(t); resolve(peer); });
-    peer.on('error', (e) => { clearTimeout(t); reject(e); });
+    let settled = false;
+    const t = setTimeout(() => {
+      settled = true;
+      try { peer.destroy(); } catch { /* ignore */ }
+      reject(new Error('Could not reach the matchmaking server. Check your internet.'));
+    }, 15000);
+    peer.on('open', () => { settled = true; clearTimeout(t); resolve(peer); });
+    peer.on('error', (e) => {
+      if (settled) return; // later errors are handled by the room code
+      settled = true; clearTimeout(t);
+      try { peer.destroy(); } catch { /* ignore */ }
+      reject(e);
+    });
   });
 }
 
@@ -69,14 +79,19 @@ export async function joinRoom(code, handlers) {
   const Peer = await getPeer();
   const peer = await openPeer(Peer);
   const conn = peer.connect(PREFIX + code.toUpperCase(), { reliable: true });
-  await new Promise((resolve, reject) => {
-    const t = setTimeout(() => reject(new Error('No room with that code, or it could not be reached.')), 12000);
-    conn.on('open', () => { clearTimeout(t); resolve(); });
-    peer.on('error', (e) => {
-      clearTimeout(t);
-      reject(e?.type === 'peer-unavailable' ? new Error('No room with that code.') : e);
+  try {
+    await new Promise((resolve, reject) => {
+      const t = setTimeout(() => reject(new Error('No room with that code, or it could not be reached.')), 12000);
+      conn.on('open', () => { clearTimeout(t); resolve(); });
+      peer.on('error', (e) => {
+        clearTimeout(t);
+        reject(e?.type === 'peer-unavailable' ? new Error('No room with that code.') : e);
+      });
     });
-  });
+  } catch (e) {
+    try { peer.destroy(); } catch { /* ignore */ }
+    throw e;
+  }
   let closed = false;
   const done = () => { if (!closed) { closed = true; handlers.onClose(); } };
   conn.on('data', (msg) => handlers.onMessage(msg));
