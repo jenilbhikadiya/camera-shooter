@@ -241,7 +241,7 @@ body.dead #cam { filter: grayscale(1) brightness(.7); }
 .stat-row .track { height: 8px; border-radius: 5px; background: #ffffff14; overflow: hidden; }
 .stat-row .track i { display: block; height: 100%; border-radius: 5px; background: linear-gradient(90deg, #ff8a3d, var(--accent)); transition: width .3s; }
 .stat-row b { color: var(--ink); text-align: end; font-variant-numeric: tabular-nums; }
-@media (max-width: 760px), (orientation: portrait) {
+@media (max-width: 600px), (orientation: portrait) {
   .menu-wrap { grid-template-columns: minmax(0, 1fr); gap: 16px; }
   .loadout { order: -1; padding: 8px 12px 12px; }
   #preview { aspect-ratio: 16 / 6; }
@@ -687,3 +687,14 @@ body.shake #gl, body.shake #cam, body.shake #ov { animation: shake .32s ease-out
   #lobby #modeBox { grid-row: 1 / span 2; }
 }
 .note.warn { color: #ffd166; }
+
+/* very short landscape phones (360–400px tall): trim the loadout so the start screen needs no scrolling */
+@media (max-height: 420px) and (orientation: landscape) {
+  #preview { aspect-ratio: 16 / 4; }
+  .gunhead { margin: 0 0 6px; grid-template-columns: 40px minmax(0, 1fr) 40px; }
+  .arrow { height: 40px; font-size: 26px; }
+  .gunhead span { font-size: 12px; }
+  .stats { gap: 3px; }
+  .loadout { padding: 8px 14px 10px; }
+  .title { margin-bottom: 8px; }
+}
