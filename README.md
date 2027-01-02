@@ -69,7 +69,7 @@ matchmaking server, and use a fake camera that shows a photo of a person
 screen, settings, solo play (tips, pause, scoring, game over, Your stats, crates, boss
 wave), laser tag between two phones (invite link, a full round, next round,
 a guest leaving, the host leaving mid-match, a top-colour clash, a wrong room code) and opening
-the game offline. If Chromium is missing, run `npx playwright install chromium`.
+the game offline, plus the Android back button logic. If Chromium is missing, run `npx playwright install chromium`.
 
 ## Mobile app (Capacitor, iOS and Android)
 

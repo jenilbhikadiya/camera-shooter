@@ -9,7 +9,7 @@ import { startServers, newPhone, closeBrowser, sleep, waitFor } from './harness.
 
 const NO_TIPS = { 'camshooter.tips.solo': '1', 'camshooter.tips.tag': '1' };
 // Lets tests reach a few game internals (appended to src/main.js only inside the tests).
-const EXPOSE = 'window.__t = { get state() { return state; }, get score() { return score; }, enemies, camera, damage, gameOver, stats, spawnEnemy, pickups, dropPickup, nextWave, setWave: (v) => { wave = v; } };';
+const EXPOSE = 'window.__t = { get state() { return state; }, get score() { return score; }, enemies, camera, damage, gameOver, stats, spawnEnemy, pickups, dropPickup, nextWave, setWave: (v) => { wave = v; }, androidBack };';
 
 const tests = [];
 const test = (name, fn) => tests.push({ name, fn });
@@ -158,6 +158,26 @@ test('solo: crates, power-ups and the boss wave', async (s) => {
   assert.ok(await p.isHidden('#bossbar'), 'boss bar cleared after quitting');
   assert.equal(await p.evaluate(() => window.__t.pickups.length), 0, 'crates cleared after quitting');
   await waitFor(() => p.evaluate(() => window.__locks === 0));
+  await noErrors(p);
+  await p.ctx.close();
+});
+
+test('android back button: pauses, closes screens, exits only from the menu', async (s) => {
+  const p = await newPhone(s, 'phone', { camera: false, touch: true, expose: EXPOSE, storage: NO_TIPS });
+  await p.goto(s.url);
+  const back = () => p.evaluate(() => { let exited = false; window.__t.androidBack(() => { exited = true; }); return exited; });
+  await p.click('#settingsBtn');
+  assert.equal(await back(), false);
+  assert.ok(await shown(p, '#menu'), 'Back closes Settings');
+  await p.click('#start');
+  await waitFor(() => p.evaluate(() => window.__t.state === 'play'));
+  await back();
+  assert.ok(await shown(p, '#pause'), 'Back pauses the game');
+  await back();
+  await waitFor(() => p.evaluate(() => window.__t.state === 'play'));
+  await p.click('#pauseBtn');
+  await p.click('#quit');
+  assert.equal(await back(), true, 'Back on the menu exits the app');
   await noErrors(p);
   await p.ctx.close();
 });

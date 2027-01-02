@@ -1908,6 +1908,25 @@ for (let i = 0; i < 2; i++) {
 }
 requestAnimationFrame(tick);
 
+// ---------- Android back button (native app) ----------
+// Without this, Back closes the app straight away, even mid-match.
+function androidBack(exitApp) {
+  const open = (id) => !$(id).hidden;
+  if (open('tips')) { closeTips(); return; }
+  if (state === 'play' && mode === 'solo') { pauseGame(); return; }
+  if (state === 'play' && mode === 'tag') { toast('Tap Leave to quit the room'); return; }
+  const back = [['pause', 'resume'], ['settings', 'settingsBack'], ['howto', 'howBack'], ['daily', 'dailyBack'],
+    ['profile', 'profileBack'], ['tagSetup', 'tagBack'], ['over', 'overMenu']];
+  for (const [panel, btn] of back) if (open(panel)) { $(btn).click(); return; }
+  if (open('lobby') || open('tagEnd')) { toast('Tap Leave room to quit the room'); return; }
+  exitApp();
+}
+if (isNative()) {
+  import('@capacitor/app')
+    .then(({ App }) => App.addListener('backButton', () => androidBack(() => App.exitApp())))
+    .catch((e) => console.warn('Back button handler unavailable:', e));
+}
+
 // ---------- laser tag hookup ----------
 const tag = initTag({
   video,
