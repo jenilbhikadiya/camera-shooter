@@ -728,3 +728,10 @@ button.lvl:active { background: #ffffff10; }
 .badges li.on b { color: #ffd23f; }
 .small-swatches { grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 5px; margin-bottom: 8px; }
 .small-swatches button { aspect-ratio: auto; height: 34px; min-height: 34px; border-radius: 9px; }
+.pvwrap { position: relative; line-height: 0; }
+.pvwrap .pvloading { line-height: normal; }
+.pvloading { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; font-size: 13px; color: var(--dim); pointer-events: none; }
+.pvloading[hidden] { display: none; }
+.pvloading::before { content: ""; width: 18px; height: 18px; border-radius: 50%; border: 2px solid #ffffff30; border-top-color: var(--accent); animation: pvspin .8s linear infinite; }
+@keyframes pvspin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .pvloading::before { animation: none; } }
