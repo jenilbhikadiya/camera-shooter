@@ -157,7 +157,7 @@ export function initTag(api) {
         hostAddPlayer(myId, name, colour);
       } else {
         isHost = false;
-        net = await joinRoom(code, { onMessage: clientOnMessage, onClose: () => leave('The host left the room.') });
+        net = await joinRoom(code, { onMessage: clientOnMessage, onClose: () => leave(navigator.onLine === false ? 'Lost connection: this phone went offline.' : 'The host left the room.') });
         myId = net.id;
         net.send({ t: 'join', name, colour });
       }
