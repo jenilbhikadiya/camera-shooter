@@ -1307,7 +1307,11 @@ $('restart').addEventListener('click', (e) => { $('pause').hidden = true; begin(
 $('quit').addEventListener('click', quitToMenu);
 $('overMenu').addEventListener('click', quitToMenu);
 $('pauseSettings').addEventListener('click', () => { openSettings('pause'); });
-document.addEventListener('visibilitychange', () => { if (document.hidden) pauseGame(); });
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { pauseGame(); return; }
+  // back from the background: phones may have paused or stopped the camera, so resume or restart it
+  if (hasCamera) startCamera().then((ok) => { if (!ok) toast('Camera stopped. Reopen the game to turn it back on.'); });
+});
 
 // Tell the player up front what this browser can do.
 {

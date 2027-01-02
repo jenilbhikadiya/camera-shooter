@@ -285,6 +285,21 @@ test('laser tag: a third player with the same top colour gets a warning', async 
   await H.ctx.close(); await G.ctx.close(); await T.ctx.close();
 });
 
+test('laser tag: the camera comes back after the app was in the background', async (s) => {
+  const H = await newPhone(s, 'host', { touch: true, viewport: { width: 390, height: 844 }, storage: NO_TIPS });
+  await H.goto(s.url);
+  await H.click('#tagBtn');
+  await H.click('#create');
+  await H.waitForSelector('#lobby:not([hidden])', { timeout: 60000 });
+  const live = () => H.evaluate(() => !!document.getElementById('cam').srcObject?.getVideoTracks().some((t) => t.readyState === 'live'));
+  assert.ok(await live());
+  // the phone stopped the camera while the app was hidden
+  await H.evaluate(() => { for (const t of document.getElementById('cam').srcObject.getTracks()) t.stop(); document.dispatchEvent(new Event('visibilitychange')); });
+  await waitFor(live, 10000);
+  await noErrors(H);
+  await H.ctx.close();
+});
+
 test('laser tag: a wrong room code shows a clear message', async (s) => {
   const G = await newPhone(s, 'guest', { storage: NO_TIPS });
   await G.goto(s.url);
