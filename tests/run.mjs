@@ -255,7 +255,11 @@ test('laser tag: a wrong room code shows a clear message', async (s) => {
   await G.click('#tagBtn');
   await G.click('#join');
   assert.match(await G.textContent('#tagStatus'), /room code/i);
+  await G.ctx.setOffline(true);
   await G.fill('#code', 'ZZZZ');
+  await G.click('#join');
+  assert.match(await G.textContent('#tagStatus'), /offline/i, 'offline is reported straight away');
+  await G.ctx.setOffline(false);
   await G.click('#join');
   await waitFor(async () => /No room/i.test(await G.textContent('#tagStatus')), 40000);
   assert.ok(await G.isEnabled('#join'), 'Join can be tried again');

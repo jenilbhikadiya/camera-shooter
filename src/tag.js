@@ -130,6 +130,7 @@ export function initTag(api) {
   async function connect(host) {
     const code = $('code').value.trim().toUpperCase();
     if (!host && code.length !== 4) { status('Type the 4-letter room code first.'); return; }
+    if (navigator.onLine === false) { status("You're offline. Laser tag needs an internet connection to find the room."); return; }
     const name = myName();
     const btns = [$('create'), $('join')];
     btns.forEach((b) => { b.disabled = true; });
