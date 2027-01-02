@@ -726,3 +726,5 @@ button.lvl:active { background: #ffffff10; }
 .badges li span { font-size: 12px; color: var(--dim); }
 .badges li.on { opacity: 1; border-color: #ffd23f88; background: #ffd23f14; }
 .badges li.on b { color: #ffd23f; }
+.small-swatches { grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 5px; margin-bottom: 8px; }
+.small-swatches button { aspect-ratio: auto; height: 34px; min-height: 34px; border-radius: 9px; }
