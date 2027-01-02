@@ -442,6 +442,14 @@ export function initTag(api) {
       else { api.count('GO!', true); api.sfx.wave(); clearInterval(countdownTimer); }
     }, 1000);
   }
+  let lastResult = { won: false, kills: 0 };
+  $('shareResult').addEventListener('click', () => {
+    const { won, kills } = lastResult;
+    const tags = `${kills} ${kills === 1 ? 'player' : 'players'}`;
+    api.shareText(won
+      ? `I just won a round of real-life laser tag in Camera Shooter and tagged ${tags}. Think you can beat me?`
+      : `I tagged ${tags} in a round of real-life laser tag in Camera Shooter. Come play!`);
+  });
   function endRound() {
     clearInterval(countdownTimer);
     api.setLowHealth(0);
@@ -454,6 +462,7 @@ export function initTag(api) {
     const kills = me?.kills || 0;
     api.challenge('tagplay');
     api.recordRound(won, kills);
+    lastResult = { won, kills };
     $('tagXp').innerHTML = api.awardXp(25 + kills * 50 + (won ? 100 : 0));
   }
 

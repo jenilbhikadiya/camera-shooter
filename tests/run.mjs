@@ -208,6 +208,10 @@ test('laser tag: invite link, a full round, XP and next round wins tally', async
   const c = await G.evaluate(() => JSON.parse(localStorage.getItem('camshooter.career')));
   assert.equal(c.tagRounds, 1, 'the round is counted in the guest stats');
   assert.equal(c.tagWins, 0);
+  await G.ctx.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await G.evaluate(() => { delete Navigator.prototype.share; });
+  await G.click('#shareResult');
+  await waitFor(() => G.evaluate(() => navigator.clipboard.readText().then((t) => /tagged 0 players in a round/.test(t))));
   await H.click('#nextRound');
   await G.waitForSelector('#hud:not([hidden])', { timeout: 15000 });
   await noErrors(H, G);
