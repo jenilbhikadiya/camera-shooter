@@ -105,6 +105,7 @@ gun.add(fallbackGun);
 }
 
 const gunModels = new Map(); // weapon id -> { root, muzzle: Vector3, magazine?, magRest? }
+const gunFailed = new Set(); // weapon ids whose model could not load
 const loader = new GLTFLoader();
 function loadGun(w) {
   if (gunModels.has(w.id)) return;
@@ -152,7 +153,7 @@ function loadGun(w) {
       handle, handleRest: handle?.position.clone(),
     });
     if (weapon.id === w.id) showGun();
-  }, undefined, (e) => console.warn('Gun model failed to load, using the simple gun:', e));
+  }, undefined, (e) => { gunFailed.add(w.id); console.warn('Gun model failed to load, using the simple gun:', e); });
 }
 /** Repaints a gun with a finish from progress.js (all guns share materials with their previews). */
 function applyFinish(root, f) {
@@ -1676,6 +1677,7 @@ resize();
 // ---------- loadout on the start screen ----------
 // A slowly turning 3D view of the chosen gun with its stats.
 const pvCanvas = $('preview');
+const pvLoading = $('pvLoading');
 const pvRenderer = new THREE.WebGLRenderer({ canvas: pvCanvas, antialias: true, alpha: true });
 pvRenderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 const pvScene = new THREE.Scene();
@@ -1807,6 +1809,8 @@ function updatePreview(dt, time) {
     pvId = null;
   }
   const gm = gunModels.get(weapon.id);
+  const loading = !gm && !gunFailed.has(weapon.id);
+  if (pvLoading.hidden === loading) pvLoading.hidden = !loading;
   if (gm && pvId !== weapon.id) {
     if (pvModel) pvScene.remove(pvModel);
     pvModel = gm.root.clone(true);

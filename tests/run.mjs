@@ -33,6 +33,7 @@ test('start screen loads with level, loadout and no errors', async (s) => {
   await p.waitForSelector('#menu:not([hidden])');
   assert.equal(await p.textContent('#lvlNum'), '1');
   assert.equal(await p.textContent('#gunName'), 'M4A1');
+  await waitFor(() => p.isHidden('#pvLoading'), 20000); // the gun model finished loading
   await p.click('#nextGun');
   assert.equal(await p.textContent('#gunName'), 'AK-74');
   await p.click('#dailyBtn');
