@@ -240,6 +240,9 @@ test('laser tag: host leaving mid deathmatch is handled on both phones', async (
 test('laser tag: a guest leaving the lobby updates the host', async (s) => {
   const { H, G } = await makeRoom(s);
   assert.equal(await H.locator('#lobbyList li').count(), 2);
+  await H.ctx.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await H.click('#roomCode');
+  await waitFor(async () => (await H.evaluate(() => navigator.clipboard.readText())) === (await H.textContent('#roomCode')));
   await G.click('#leaveLobby');
   await waitFor(async () => (await H.locator('#lobbyList li').count()) === 1, 15000);
   assert.ok(await H.evaluate(() => document.getElementById('startRound').disabled));
