@@ -305,6 +305,12 @@ test('laser tag: a third player with the same top colour gets a warning', async 
   await waitFor(async () => (await H.locator('#lobbyList li').count()) === 3, 15000);
   assert.ok(await shown(H, '#lobbyClash'), 'host sees the colour warning');
   assert.ok(await shown(T, '#lobbyClash'), 'new player sees the colour warning');
+  // the new player fixes it from the lobby
+  await T.click('#lobbySwatches [data-c=green]');
+  await waitFor(() => H.isHidden('#lobbyClash'), 15000);
+  await waitFor(() => T.isHidden('#lobbyClash'), 15000);
+  assert.equal(await T.evaluate(() => localStorage.getItem('camshooter.colour')), 'green');
+  assert.equal(await H.locator('#lobbyList li').count(), 3, 'changing colour does not add a player');
   await noErrors(H, G, T);
   await H.ctx.close(); await G.ctx.close(); await T.ctx.close();
 });

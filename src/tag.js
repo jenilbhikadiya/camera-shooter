@@ -62,9 +62,20 @@ export function initTag(api) {
   if (!$('pname').value) $('pname').value = randomName();
   $('swatches').innerHTML = COLOURS.map((c) =>
     `<button type="button" role="radio" aria-label="${c.label}" data-c="${c.id}" style="background:rgb(${c.rgb})"></button>`).join('');
+  $('lobbySwatches').innerHTML = $('swatches').innerHTML;
   const paintSwatches = () => {
-    for (const b of $('swatches').children) b.setAttribute('aria-checked', String(b.dataset.c === colour));
+    for (const b of [...$('swatches').children, ...$('lobbySwatches').children]) b.setAttribute('aria-checked', String(b.dataset.c === colour));
   };
+  // change your top colour from the lobby without leaving the room
+  $('lobbySwatches').addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b || !net || b.dataset.c === colour) return;
+    colour = b.dataset.c;
+    paintSwatches();
+    const name = myName(); // also saves the colour
+    if (isHost) hostAddPlayer(myId, name, colour);
+    else net.send({ t: 'join', name, colour });
+  });
   paintSwatches();
   $('swatches').addEventListener('click', (e) => {
     const b = e.target.closest('button');
