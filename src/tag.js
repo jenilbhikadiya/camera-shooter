@@ -98,6 +98,12 @@ export function initTag(api) {
       $('qr').innerHTML = q.createSvgTag({ cellSize: 4, margin: 0, scalable: true });
     } catch (e) { console.warn('QR failed', e); }
   }
+  // tap the big room code to copy it
+  $('roomCode').addEventListener('click', async () => {
+    const code = $('roomCode').textContent;
+    if (!/^[A-Z0-9]{4}$/.test(code)) return;
+    try { await navigator.clipboard.writeText(code); api.toast(`Room code ${code} copied`); } catch { /* clipboard blocked */ }
+  });
   $('shareBtn').addEventListener('click', async () => {
     const code = $('roomCode').textContent;
     const url = inviteUrl(code);

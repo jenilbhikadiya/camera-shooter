@@ -719,3 +719,4 @@ button.lvl:active { background: #ffffff10; }
   #profile .note { display: none; }
   #profile .lead { margin-bottom: 8px; }
 }
+#roomCode { cursor: copy; }
