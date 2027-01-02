@@ -65,6 +65,26 @@ test('settings are saved and survive a reload', async (s) => {
   await p.ctx.close();
 });
 
+test('badges unlock once and bad saved stats are ignored', async (s) => {
+  const p = await newPhone(s, 'phone', { camera: false, storage: { 'camshooter.career': '{"tagTags":"x","tagWins":-3,"bestWave":4}' } });
+  await p.goto(s.url);
+  const r = await p.evaluate(async () => {
+    const m = await import('./src/career.js');
+    const start = m.career.get();
+    const first = m.addAndCheck({ bestWave: 5, tagTags: 1 }).map((a) => a.id);
+    const again = m.addAndCheck({ bestWave: 5, tagTags: 1 }).map((a) => a.id);
+    return { start, first, again, end: m.career.get() };
+  });
+  assert.equal(r.start.tagTags, 0);
+  assert.equal(r.start.tagWins, 0);
+  assert.deepEqual(r.first.sort(), ['tag1', 'wave5']);
+  assert.deepEqual(r.again, []);
+  assert.equal(r.end.bestWave, 5);
+  assert.equal(r.end.tagTags, 2);
+  await noErrors(p);
+  await p.ctx.close();
+});
+
 // ---------- solo ----------
 test('solo: first-run tips, pause menu, quit and restart', async (s) => {
   const p = await newPhone(s, 'phone', { camera: false, expose: EXPOSE });
@@ -127,6 +147,8 @@ test('solo: shooting a drone scores, game over gives XP and a top run', async (s
   assert.ok(await shown(p, '#profile'));
   assert.match(await p.textContent('#profileSolo'), /1\s*Games/, 'the game is counted in Your stats');
   assert.match(await p.textContent('#profileSolo'), /[1-9]\d*\s*Drones shot/);
+  assert.equal(await p.locator('#profileBadges li').count(), 9);
+  assert.match(await p.textContent('#badgeCount'), /^\d of 9$/);
   await p.click('#profileBack');
   assert.ok(await shown(p, '#menu'));
   await noErrors(p);
@@ -228,6 +250,8 @@ test('laser tag: invite link, a full round, XP and next round wins tally', async
   const c = await G.evaluate(() => JSON.parse(localStorage.getItem('camshooter.career')));
   assert.equal(c.tagRounds, 1, 'the round is counted in the guest stats');
   assert.equal(c.tagWins, 0);
+  const hc = await H.evaluate(() => JSON.parse(localStorage.getItem('camshooter.career')));
+  assert.ok(hc.tagWins === 1 && hc.tagTags >= 1, 'host got the win and the tag');
   await G.ctx.grantPermissions(['clipboard-read', 'clipboard-write']);
   await G.evaluate(() => { delete Navigator.prototype.share; });
   await G.click('#shareResult');
