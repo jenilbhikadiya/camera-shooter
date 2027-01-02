@@ -96,11 +96,12 @@
         </div>
         <button id="installBtn" class="small install" hidden>Install app on this device</button>
         <p id="note" class="note"></p>
-        <div class="lvl" aria-label="Your level">
+        <button id="profileBtn" type="button" class="lvl" aria-label="Your level and stats">
           <b>Level <span id="lvlNum">1</span></b>
           <div class="bar"><i id="lvlBar" style="width:0"></i></div>
           <span id="lvlXp">0 / 300 XP</span>
-        </div>
+          <em aria-hidden="true">Stats &rsaquo;</em>
+        </button>
         <p class="best">Best solo score <b id="best">0</b></p>
       </div>
       <div class="loadout" aria-label="Your gun">
@@ -190,6 +191,19 @@
       <button id="nextRound" class="big">Next round</button>
       <p id="endWait" class="note"></p>
       <button id="leaveEnd" class="link">Leave room</button>
+    </div>
+  </section>
+
+  <section id="profile" class="panel" hidden>
+    <div class="card">
+      <h1>Your stats</h1>
+      <p id="profileLead" class="lead"></p>
+      <p class="label">Laser tag</p>
+      <div id="profileTag" class="mystats"></div>
+      <p class="label">Solo practice</p>
+      <div id="profileSolo" class="mystats"></div>
+      <p class="note">Stats are kept on this device only.</p>
+      <button id="profileBack" class="big">Done</button>
     </div>
   </section>
 

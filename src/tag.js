@@ -453,6 +453,7 @@ export function initTag(api) {
     const won = w === myId || (w.startsWith('team:') && me?.team === w.slice(5));
     const kills = me?.kills || 0;
     api.challenge('tagplay');
+    api.recordRound(won, kills);
     $('tagXp').innerHTML = api.awardXp(25 + kills * 50 + (won ? 100 : 0));
   }
 

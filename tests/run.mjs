@@ -123,6 +123,12 @@ test('solo: shooting a drone scores, game over gives XP and a top run', async (s
   await waitFor(() => p.evaluate(() => navigator.clipboard.readText().then((t) => /I scored [1-9]\d* and reached wave/.test(t))));
   await p.click('#overMenu');
   assert.ok(await shown(p, '#menu'));
+  await p.click('#profileBtn');
+  assert.ok(await shown(p, '#profile'));
+  assert.match(await p.textContent('#profileSolo'), /1\s*Games/, 'the game is counted in Your stats');
+  assert.match(await p.textContent('#profileSolo'), /[1-9]\d*\s*Drones shot/);
+  await p.click('#profileBack');
+  assert.ok(await shown(p, '#menu'));
   await noErrors(p);
   await p.ctx.close();
 });
@@ -199,6 +205,9 @@ test('laser tag: invite link, a full round, XP and next round wins tally', async
   assert.equal(await G.textContent('#endTitle'), 'Host wins');
   assert.match(await G.textContent('#tagXp'), /\+25 XP/);
   assert.match(await G.textContent('#endList'), /1 win/);
+  const c = await G.evaluate(() => JSON.parse(localStorage.getItem('camshooter.career')));
+  assert.equal(c.tagRounds, 1, 'the round is counted in the guest stats');
+  assert.equal(c.tagWins, 0);
   await H.click('#nextRound');
   await G.waitForSelector('#hud:not([hidden])', { timeout: 15000 });
   await noErrors(H, G);
