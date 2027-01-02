@@ -3,6 +3,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { initTag } from './tag.js';
 import { WEAPONS, weaponById } from './weapons.js';
+import { career } from './career.js';
 import { CHOICES, getOrientation, setOrientation, isNative } from './orientation.js';
 import { settings, CROSS_COLOURS, PERF, perf, DIFFS, diff } from './settings.js';
 import { progress, FINISHES } from './progress.js';
@@ -1127,6 +1128,7 @@ function gameOver() {
   $('final').textContent = score;
   $('soloStats').innerHTML = statsHtml();
   $('finalWave').textContent = wave;
+  career.add({ soloGames: 1, soloKills: stats.kills, bestWave: wave, shots: stats.shots, hits: stats.hits, heads: stats.heads });
   $('soloXp').innerHTML = awardXp((stats.kills * 10 + stats.heads * 5 + (wave - 1) * 50) * diff().xp);
   $('hud').hidden = true;
   $('over').hidden = false;
@@ -1759,6 +1761,19 @@ function renderDaily() {
 }
 $('dailyBtn').addEventListener('click', () => { renderDaily(); $('menu').hidden = true; $('daily').hidden = false; });
 $('dailyBack').addEventListener('click', () => { $('daily').hidden = true; $('menu').hidden = false; });
+
+function renderProfile() {
+  const c = career.get();
+  const info = progress.info();
+  const tile = ([v, l]) => `<div><b>${v}</b><span>${l}</span></div>`;
+  const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0) + '%';
+  $('profileLead').textContent = `Level ${info.level} · ${progress.xp()} XP in total`;
+  $('profileTag').innerHTML = [[c.tagRounds, 'Rounds'], [c.tagWins, 'Wins'], [c.tagTags, 'Tagged'], [pct(c.tagWins, c.tagRounds), 'Win rate']].map(tile).join('');
+  $('profileSolo').innerHTML = [[c.soloGames, 'Games'], [best, 'Best score'], [c.bestWave, 'Best wave'], [c.soloKills, 'Drones shot'],
+    [pct(c.hits, c.shots), 'Accuracy'], [c.heads, 'Headshots']].map(tile).join('');
+}
+$('profileBtn').addEventListener('click', () => { renderProfile(); $('menu').hidden = true; $('profile').hidden = false; });
+$('profileBack').addEventListener('click', () => { $('profile').hidden = true; $('menu').hidden = false; });
 renderDailyBadge();
 
 $('prevGun').addEventListener('click', () => cycleWeapon(-1));
@@ -1939,6 +1954,9 @@ const tag = initTag({
   },
   resetStats,
   statsHtml,
+  recordRound(won, kills) {
+    career.add({ tagRounds: 1, tagWins: won ? 1 : 0, tagTags: kills, shots: stats.shots, hits: stats.hits, heads: stats.heads });
+  },
   callout,
   feedLine,
   hitmark(dmg = 0, head = false, out = false) {

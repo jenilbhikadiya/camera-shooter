@@ -705,3 +705,17 @@ body.shake #gl, body.shake #cam, body.shake #ov { animation: shake .32s ease-out
   .loadout { order: 0; }
   .menu .lead { font-size: 15px; margin-bottom: 12px; }
 }
+
+/* level row on the start screen doubles as the button to "Your stats" */
+button.lvl { width: 100%; background: none; border: 0; padding: 6px 0; min-height: 0; color: inherit; font: inherit; text-align: left; border-radius: 10px; cursor: pointer; }
+button.lvl { grid-template-columns: auto 1fr auto auto; }
+button.lvl em { font-style: normal; font-size: 12px; font-weight: 700; color: var(--accent); white-space: nowrap; }
+button.lvl:active { background: #ffffff10; }
+#profile .mystats { grid-template-columns: repeat(auto-fit, minmax(76px, 1fr)); margin: 6px 0 12px; }
+@media (max-height: 480px) and (min-width: 640px) {
+  #profile .card { width: min(760px, 100%); }
+  #profile .mystats { grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); }
+  #profile .mystats div { padding: 6px; }
+  #profile .note { display: none; }
+  #profile .lead { margin-bottom: 8px; }
+}
